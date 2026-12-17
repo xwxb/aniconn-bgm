@@ -1,4 +1,4 @@
-import { Check, Lightbulb, ZoomIn } from 'lucide-react';
+import { Check, Lightbulb } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { GameMode, TileItem } from '../../shared/schema';
 import { getTileDisplayName, getTileSubText, getUI, type Lang } from '../utils/i18n';
@@ -70,7 +70,7 @@ export function TileCard({
     longPressTimerRef.current = window.setTimeout(() => {
       longPressedRef.current = true;
       onPreview(tile);
-    }, 480);
+    }, 420);
   };
 
   const clearLongPress = () => {
@@ -116,6 +116,11 @@ export function TileCard({
       onPointerUp={clearLongPress}
       onPointerLeave={clearLongPress}
       onPointerCancel={clearLongPress}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        clearLongPress();
+        onPreview(tile);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -123,8 +128,7 @@ export function TileCard({
         }
       }}
       style={animStyle}
-      className={`group relative overflow-hidden select-none cursor-pointer tile-card
-        ${isPortrait ? 'aspect-[3/4]' : 'aspect-[4/3.1]'}
+      className={`group relative overflow-hidden select-none cursor-pointer tile-card aspect-[3/4] sm:aspect-[4/4.6]
         ${
           rejected
             ? 'tile-card-rejected'
@@ -159,7 +163,7 @@ export function TileCard({
         </div>
       )}
 
-      {/* 选中时的柔光着色与斜向扫光，让高饱和封面也能一眼识别选中态 */}
+      {/* 选中时的柔光着色与斜向扫光 */}
       {selected && (
         <>
           <div className="absolute inset-0 bg-[#FF5C8D]/18 pointer-events-none transition-opacity duration-200" />
@@ -196,31 +200,19 @@ export function TileCard({
         </div>
       ) : null}
 
-      <button
-        type="button"
-        title={ui.zoomTitle}
-        onClick={(e) => {
-          e.stopPropagation();
-          onPreview(tile);
-        }}
-        className="absolute top-1.5 right-1.5 w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-zinc-950/70 text-white hover:bg-[#FFD600] hover:text-zinc-950 border border-white/40 flex items-center justify-center opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
-      >
-        <ZoomIn className="w-3.5 h-3.5" />
-      </button>
-
       {(showName || (showSubText && displaySubText)) && (
         <div
-          className={`absolute inset-x-0 bottom-0 py-1.5 px-1.5 ${
+          className={`absolute inset-x-0 bottom-0 pt-5 pb-1.5 px-1.5 ${
             selected ? 'tile-caption-selected' : 'tile-caption'
           }`}
         >
           {showName && (
-            <p className="text-[11px] sm:text-xs font-black text-white leading-tight line-clamp-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] text-center">
+            <p className="text-[10px] sm:text-xs font-black text-white leading-[1.2] line-clamp-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] text-center">
               {displayName}
             </p>
           )}
           {showSubText && displaySubText && (
-            <p className="text-[10px] font-bold text-[#FFD600] truncate text-center mt-0.5">
+            <p className="text-[9px] sm:text-[10px] font-bold text-[#FFD600] truncate text-center mt-0.5 drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
               {displaySubText}
             </p>
           )}

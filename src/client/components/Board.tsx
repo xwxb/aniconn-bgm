@@ -47,6 +47,8 @@ interface BoardProps {
   lostHeartIndex: number | null;
   showCharName: boolean;
   showCharSource: boolean;
+  onToggleCharName: () => void;
+  onToggleCharSource: () => void;
   onToggleSelect: (id: number) => void;
   onPreviewTile: (tile: TileItem) => void;
   onShuffle: () => void;
@@ -76,6 +78,8 @@ export function Board({
   lostHeartIndex,
   showCharName,
   showCharSource,
+  onToggleCharName,
+  onToggleCharSource,
   onToggleSelect,
   onPreviewTile,
   onShuffle,
@@ -108,7 +112,7 @@ export function Board({
   const multiHintActive = hintedGroupOrder.length > 1;
 
   return (
-    <section className="w-full max-w-3xl mx-auto px-3 sm:px-4 pb-8">
+    <section className="w-full max-w-2xl mx-auto px-3 sm:px-4 pb-6">
       {puzzle.isFallback && (
         <div className="mb-3 px-3 py-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 border-2 border-zinc-950 dark:border-amber-400 text-xs font-bold">
           {ui.fallbackNotice}
@@ -203,9 +207,40 @@ export function Board({
         </div>
       )}
 
+      {/* 棋盘上方极简引导与角色模式开关（固定单行高度，不造成布局跳动） */}
+      {tiles.length > 0 && (
+        <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5 min-h-[20px]">
+          <span className="text-[11px] font-bold text-zinc-400">
+            {lang === 'en' ? 'Long-press card to zoom' : '长按卡片可放大'}
+          </span>
+          {puzzle.mode === 'character' && (
+            <div className="inline-flex items-center gap-2.5 shrink-0">
+              <label className="inline-flex items-center gap-1 text-[11px] font-black text-zinc-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showCharName}
+                  onChange={onToggleCharName}
+                  className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
+                />
+                <span>{ui.charNameLabel}</span>
+              </label>
+              <label className="inline-flex items-center gap-1 text-[11px] font-black text-zinc-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showCharSource}
+                  onChange={onToggleCharSource}
+                  className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
+                />
+                <span>{ui.charSourceLabel}</span>
+              </label>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 剩余未解开的 4x4 卡片网格 */}
       {tiles.length > 0 && (
-        <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
           {tiles.map((tile, tileIdx) => {
             const isHinted = hintedIds.includes(tile.id);
             const hintOrderIdx = isHinted ? hintedGroupOrder.indexOf(tile.groupIndex) : -1;

@@ -100,53 +100,70 @@ export function PreviewModal({
   const displaySub = getTileSubText(tile, lang);
 
   return (
-    <ModalShell title={ui.previewModalTitle} onClose={onClose}>
-      <div className="flex flex-col items-center">
-        {tile.imageUrl ? (
-          <img
-            src={tile.imageUrl}
-            alt={displayName}
-            referrerPolicy="no-referrer"
-            className="w-full max-h-[55vh] object-contain rounded-xl border-2 border-zinc-950 dark:border-zinc-100 bg-zinc-950/5"
-          />
-        ) : (
-          <div className="w-full h-48 rounded-xl bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center font-black text-3xl">
-            {displayName.slice(0, 1)}
-          </div>
-        )}
+    <div
+      className="fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-[2px] flex items-center justify-center p-4 animate-pop-in"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-sm rounded-2xl bg-[#FAF8F5] dark:bg-zinc-900 zine-box overflow-hidden p-3"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-zinc-950/75 text-white hover:bg-[#FF5C8D] hover:text-zinc-950 flex items-center justify-center transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
 
-        <div className="w-full mt-3 text-center">
-          {(mode !== 'character' || allowBgmLink || showCharName) ? (
-            <>
-              <h3 className="text-lg font-black">{displayName}</h3>
-              {secondaryName && (
-                <p className="text-xs font-bold text-zinc-500 mt-0.5">{secondaryName}</p>
-              )}
-            </>
+        <div className="flex flex-col items-center">
+          {tile.imageUrl ? (
+            <img
+              src={tile.imageUrl}
+              alt={displayName}
+              referrerPolicy="no-referrer"
+              className="w-full max-h-[66vh] object-contain rounded-xl bg-zinc-950/5"
+            />
           ) : (
-            <p className="text-xs font-bold text-zinc-400">
-              {lang === 'en' ? 'Character name hidden' : '已隐藏角色名'}
-            </p>
+            <div className="w-full h-48 rounded-xl bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center font-black text-3xl">
+              {displayName.slice(0, 1)}
+            </div>
           )}
-          {mode === 'character' && displaySub && (allowBgmLink || showCharSource) && (
-            <p className="text-xs font-black text-[#FF5C8D] mt-1">{ui.sourcePrefix(displaySub)}</p>
+
+          <div className="w-full mt-2.5 text-center px-1">
+            {mode !== 'character' || allowBgmLink || showCharName ? (
+              <>
+                <h3 className="text-base sm:text-lg font-black leading-snug">{displayName}</h3>
+                {secondaryName && (
+                  <p className="text-xs font-bold text-zinc-500 mt-0.5">{secondaryName}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-xs font-bold text-zinc-400">
+                {lang === 'en' ? 'Character name hidden' : '已隐藏角色名'}
+              </p>
+            )}
+            {mode === 'character' && displaySub && (allowBgmLink || showCharSource) && (
+              <p className="text-xs font-black text-[#FF5C8D] mt-1">{ui.sourcePrefix(displaySub)}</p>
+            )}
+          </div>
+
+          {allowBgmLink && (
+            <a
+              href={tile.bgmUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onBgmClick}
+              className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs bg-[#FF5C8D] text-zinc-950 zine-btn"
+            >
+              {ui.gotoBgm}
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
           )}
         </div>
-
-        {allowBgmLink && (
-          <a
-            href={tile.bgmUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onBgmClick}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs bg-[#FF5C8D] text-zinc-950 zine-btn"
-          >
-            {ui.gotoBgm}
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        )}
       </div>
-    </ModalShell>
+    </div>
   );
 }
 

@@ -317,20 +317,15 @@ export function App() {
         selectedDate={selectedDate}
         today={today}
         puzzle={puzzle}
-        showCharName={showCharName}
-        showCharSource={showCharSource}
         tagBlitzUnlocked={game.tagBlitzUnlocked}
         endlessUnlocked={game.endlessUnlocked}
         visualTheme={visualTheme}
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled((v) => !v)}
-        onToggleTheme={() => setVisualTheme((t) => (t === 'zine' ? 'clean' : 'zine'))}
         onChangeMode={handleChangeMode}
         onSelectDaily={handleSelectDaily}
         onOpenArchive={() => setOpenArchive(true)}
         onStartEndless={handleStartEndless}
-        onToggleCharName={() => setShowCharName((s) => !s)}
-        onToggleCharSource={() => setShowCharSource((s) => !s)}
         onOpenHelp={() => setOpenHelp(true)}
         onOpenStats={() => setOpenStats(true)}
         onOpenAchievements={() => setOpenAchievements(true)}
@@ -338,7 +333,7 @@ export function App() {
       />
 
       {showModeGuide && (
-        <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 mb-2 animate-pop-in">
+        <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 mb-2 animate-pop-in">
           <div className="p-2.5 sm:p-3 rounded-xl bg-[#FFFDF5] dark:bg-zinc-900 zine-box-sm">
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-xs font-black text-zinc-800 dark:text-zinc-100">
@@ -426,15 +421,13 @@ export function App() {
 
       <main className="flex-1 w-full">
         {loading ? (
-          <section className="w-full max-w-3xl mx-auto px-3 sm:px-4 pb-8">
-            <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
+          <section className="w-full max-w-2xl mx-auto px-3 sm:px-4 pb-6">
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
               {Array.from({ length: 16 }).map((_, idx) => (
                 <div
                   key={idx}
                   style={{ animationDelay: `${(idx % 4) * 70}ms` }}
-                  className={`rounded-xl bg-zinc-200/80 dark:bg-zinc-800/80 border-2 border-zinc-950/15 animate-pulse ${
-                    mode === 'character' ? 'aspect-[3/4]' : 'aspect-[4/3.1]'
-                  }`}
+                  className="rounded-xl bg-zinc-200/80 dark:bg-zinc-800/80 border-2 border-zinc-950/15 animate-pulse aspect-[3/4] sm:aspect-[4/4.6]"
                 />
               ))}
             </div>
@@ -479,6 +472,8 @@ export function App() {
             lostHeartIndex={game.lostHeartIndex}
             showCharName={showCharName}
             showCharSource={showCharSource}
+            onToggleCharName={() => setShowCharName((s) => !s)}
+            onToggleCharSource={() => setShowCharSource((s) => !s)}
             onToggleSelect={game.toggleSelect}
             onPreviewTile={(t) => {
               setPreviewTile(t);

@@ -131,13 +131,31 @@
   }
 
   .tile-caption {
-    @apply border-t-2 border-zinc-950 bg-zinc-950/90 backdrop-blur-[2px];
-    transition: background-color 180ms ease, border-color 180ms ease;
+    background: linear-gradient(
+      to top,
+      rgba(9, 9, 11, 0.92) 0%,
+      rgba(9, 9, 11, 0.68) 62%,
+      rgba(9, 9, 11, 0) 100%
+    );
+    transition: background 180ms ease;
   }
 
   .tile-caption-selected {
-    @apply border-t-2 border-[#FF5C8D] bg-zinc-950;
-    transition: background-color 180ms ease, border-color 180ms ease;
+    background: linear-gradient(
+      to top,
+      rgba(159, 18, 57, 0.94) 0%,
+      rgba(24, 24, 27, 0.78) 68%,
+      rgba(24, 24, 27, 0) 100%
+    );
+    transition: background 180ms ease;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 
   /* ---- 四色难度横幅（默认：漫画涂鸦风高饱和撞色） ---- */
@@ -269,8 +287,8 @@ html[data-theme='clean'] .mode-tabs-wrap {
   border: none !important;
   border-radius: 0 !important;
   padding: 0 !important;
-  gap: 14px !important;
-  margin-right: 6px !important;
+  gap: 10px !important;
+  margin-right: 4px !important;
 }
 
 html[data-theme='clean'] .mode-tab-active {
@@ -394,14 +412,23 @@ html[data-theme='clean'] .tile-card-hinted {
 }
 
 html[data-theme='clean'] .tile-caption {
-  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
-  background: rgba(24, 24, 24, 0.82) !important;
-  backdrop-filter: none !important;
+  border-top: none !important;
+  background: linear-gradient(
+    to top,
+    rgba(18, 18, 18, 0.9) 0%,
+    rgba(18, 18, 18, 0.62) 64%,
+    rgba(18, 18, 18, 0) 100%
+  ) !important;
 }
 
 html[data-theme='clean'] .tile-caption-selected {
-  border-top: 1px solid rgba(255, 255, 255, 0.2) !important;
-  background: #c83e6b !important;
+  border-top: none !important;
+  background: linear-gradient(
+    to top,
+    rgba(200, 62, 107, 0.94) 0%,
+    rgba(200, 62, 107, 0.68) 66%,
+    rgba(200, 62, 107, 0) 100%
+  ) !important;
 }
 
 /* 四色难度横幅：经典极简左色条平铺块（零重影、高可读、古早资料库秩序感） */

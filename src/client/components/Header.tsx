@@ -3,7 +3,6 @@ import {
   Calendar,
   HelpCircle,
   Infinity as InfinityIcon,
-  Palette,
   RefreshCw,
   Settings,
   Trophy,
@@ -26,20 +25,15 @@ interface HeaderProps {
   selectedDate: string;
   today: string;
   puzzle: PuzzleResponse | null;
-  showCharName: boolean;
-  showCharSource: boolean;
   tagBlitzUnlocked: boolean;
   endlessUnlocked: boolean;
   visualTheme: 'zine' | 'clean';
   soundEnabled: boolean;
   onToggleSound: () => void;
-  onToggleTheme: () => void;
   onChangeMode: (mode: GameMode) => void;
   onSelectDaily: () => void;
   onOpenArchive: () => void;
   onStartEndless: () => void;
-  onToggleCharName: () => void;
-  onToggleCharSource: () => void;
   onOpenHelp: () => void;
   onOpenStats: () => void;
   onOpenAchievements: () => void;
@@ -53,20 +47,15 @@ export function Header({
   selectedDate,
   today,
   puzzle,
-  showCharName,
-  showCharSource,
   tagBlitzUnlocked,
   endlessUnlocked,
   visualTheme,
   soundEnabled,
   onToggleSound,
-  onToggleTheme,
   onChangeMode,
   onSelectDaily,
   onOpenArchive,
   onStartEndless,
-  onToggleCharName,
-  onToggleCharSource,
   onOpenHelp,
   onOpenStats,
   onOpenAchievements,
@@ -78,7 +67,7 @@ export function Header({
   );
 
   return (
-    <header className="w-full max-w-3xl mx-auto pt-3.5 pb-2.5 px-3 sm:px-4">
+    <header className="w-full max-w-2xl mx-auto pt-3 pb-2 px-3 sm:px-4">
       {/* 第一行：报头 + 工具图标 */}
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -199,18 +188,6 @@ export function Header({
           </button>
           <button
             type="button"
-            onClick={onToggleTheme}
-            title={ui.themeSwitchTitle}
-            className={`p-2 rounded-lg zine-btn ${
-              visualTheme === 'clean'
-                ? 'bg-white text-rose-600'
-                : 'bg-white text-zinc-900'
-            }`}
-          >
-            <Palette className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
             onClick={onOpenSettings}
             title={ui.settingsTitle}
             className="p-2 rounded-lg bg-white zine-btn"
@@ -220,14 +197,14 @@ export function Header({
         </div>
       </div>
 
-      {/* 第二行：直出模式分段切换 + 期数与辅助控制条 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 header-control-strip">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      {/* 第二行：单行稳定控制条（切换模式或主题不折行） */}
+      <div className="flex items-center justify-between gap-1.5 header-control-strip overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
           {/* 直接可见的模式分段按钮：角色声优 / 番剧暗线（累计 3 天后浮现标签乱斗） */}
           <div
             role="tablist"
             aria-label={lang === 'en' ? 'Game mode' : '游戏模式'}
-            className="inline-flex items-center mode-tabs-wrap gap-0.5"
+            className="inline-flex items-center mode-tabs-wrap gap-0.5 shrink-0"
           >
             {visibleModes.map((item) => {
               const isCurrent = item.id === mode;
@@ -240,7 +217,7 @@ export function Header({
                   aria-selected={isCurrent}
                   title={mt.tagline}
                   onClick={() => onChangeMode(item.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-black transition-all ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-black whitespace-nowrap transition-all ${
                     isCurrent ? 'mode-tab-active' : 'mode-tab-idle'
                   }`}
                 >
@@ -253,23 +230,23 @@ export function Header({
           <button
             type="button"
             onClick={onSelectDaily}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-black ${
+            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black whitespace-nowrap shrink-0 ${
               playType === 'daily' ? 'pill-btn-daily-active' : 'pill-btn'
             }`}
           >
             {ui.dailyBtn}
-            <span className="opacity-75 font-bold">{today.slice(5)}</span>
+            <span className="hidden sm:inline opacity-75 font-bold">{today.slice(5)}</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenArchive}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-black ${
+            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black whitespace-nowrap shrink-0 ${
               playType === 'archive' ? 'pill-btn-archive-active' : 'pill-btn'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
-            {playType === 'archive' ? `${ui.archivePrefix} ${selectedDate.slice(5)}` : ui.archiveBtn}
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
+            {playType === 'archive' ? selectedDate.slice(5) : ui.archiveBtn}
           </button>
 
           {/* 隐藏彩蛋：仅在浏览器累计保存满 7 天游玩记录后悄然浮现 */}
@@ -277,42 +254,19 @@ export function Header({
             <button
               type="button"
               onClick={onStartEndless}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-black ${
+              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black whitespace-nowrap shrink-0 ${
                 playType === 'endless' ? 'pill-btn-endless-active' : 'pill-btn'
               }`}
             >
               {playType === 'endless' ? (
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
               ) : (
-                <InfinityIcon className="w-3.5 h-3.5" />
+                <InfinityIcon className="w-3.5 h-3.5 shrink-0" />
               )}
               {playType === 'endless' ? ui.endlessNextBtn : ui.endlessBtn}
             </button>
           )}
         </div>
-
-        {mode === 'character' && (
-          <div className="inline-flex items-center gap-2.5">
-            <label className="inline-flex items-center gap-1 text-xs font-black cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showCharName}
-                onChange={onToggleCharName}
-                className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
-              />
-              <span>{ui.charNameLabel}</span>
-            </label>
-            <label className="inline-flex items-center gap-1 text-xs font-black cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showCharSource}
-                onChange={onToggleCharSource}
-                className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
-              />
-              <span>{ui.charSourceLabel}</span>
-            </label>
-          </div>
-        )}
       </div>
     </header>
   );

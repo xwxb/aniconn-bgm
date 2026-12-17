@@ -212,7 +212,13 @@ app.get('/api/puzzle', async (c) => {
   if (!isEndless && edgeCache) {
     const cached = await edgeCache.match(cacheKey);
     if (cached) {
-      return cached;
+      const hitHeaders = new Headers(cached.headers);
+      hitHeaders.set('X-BGM-Puzzle-Source', 'edge-cache');
+      return new Response(cached.body, {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers: hitHeaders,
+      });
     }
   }
 

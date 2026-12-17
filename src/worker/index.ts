@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { z } from 'zod';
 import {
   ARCHIVE_DAYS,
@@ -42,6 +43,16 @@ const PuzzleQuerySchema = z.object({
 });
 
 const app = new Hono<{ Bindings: WorkerBindings }>();
+
+// 开放 /api/* 跨域访问，方便前后端解耦部署及社区第三方前端直接调用
+app.use(
+  '/api/*',
+  cors({
+    origin: '*',
+    allowMethods: ['GET', 'OPTIONS'],
+    exposeHeaders: ['X-BGM-Puzzle-Source'],
+  }),
+);
 
 function buildKvKey(date: string, mode: GameMode): string {
   return `puzzle:${date}:${mode}`;
@@ -333,6 +344,8 @@ async function prewarmDailyPuzzles(env: WorkerBindings): Promise<void> {
 const scheduled: ExportedHandlerScheduledHandler<WorkerBindings> = (_controller, env, ctx) => {
   ctx.waitUntil(prewarmDailyPuzzles(env));
 };
+
+export { app };
 
 export default {
   fetch: app.fetch,

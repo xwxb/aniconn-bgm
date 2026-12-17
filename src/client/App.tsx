@@ -28,6 +28,7 @@ interface MetaResponse {
   archiveDates: string[];
 }
 
+const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/+$/, '');
 const LAST_MODE_STORAGE_KEY = 'bgm_conn_last_mode_v1';
 const TUTORIAL_SEEN_STORAGE_KEY = 'bgm_conn_seen_tutorial_v1';
 
@@ -183,7 +184,7 @@ export function App() {
   }, [showCharSource]);
 
   useEffect(() => {
-    fetch('/api/meta')
+    fetch(`${API_BASE}/api/meta`)
       .then((r) => (r.ok ? (r.json() as Promise<MetaResponse>) : null))
       .then((data) => {
         if (data?.today) {
@@ -209,7 +210,7 @@ export function App() {
         qs.set('date', selectedDate);
       }
 
-      const resp = await fetch(`/api/puzzle?${qs.toString()}`);
+      const resp = await fetch(`${API_BASE}/api/puzzle?${qs.toString()}`);
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status}`);
       }

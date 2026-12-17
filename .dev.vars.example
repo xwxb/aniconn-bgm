@@ -1,0 +1,6 @@
+# 复制此文件为 .dev.vars 后填入本地开发所需的敏感变量（.dev.vars 已被 .gitignore 忽略）
+# Bangumi Personal Access Token（可选，用于提升 API 限频额度，可于 https://next.bgm.tv/demo/access-token 申请）
+BGM_ACCESS_TOKEN=
+
+# 可选：自定义特殊节假日题库覆盖 JSON URL（如 GitHub Gist Raw 链接）
+CUSTOM_OVERRIDE_URL=

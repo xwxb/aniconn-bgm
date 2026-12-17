@@ -1,0 +1,521 @@
+import { AlertTriangle, Loader2, RefreshCw, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  TAG_BLITZ_UNLOCK_DAYS,
+  type GameMode,
+  type PlayType,
+  type PuzzleResponse,
+  type TileItem,
+} from '../shared/schema';
+import { Board } from './components/Board';
+import { Header } from './components/Header';
+import {
+  AchievementsModal,
+  ArchiveModal,
+  HelpModal,
+  PreviewModal,
+  ResultModal,
+  SettingsModal,
+  StatsModal,
+} from './components/Modals';
+import { useGameState } from './hooks/useGameState';
+import { detectInitialLang, getModeText, getUI, persistLang, type Lang } from './utils/i18n';
+
+interface MetaResponse {
+  today: string;
+  archiveDates: string[];
+}
+
+const LAST_MODE_STORAGE_KEY = 'bgm_conn_last_mode_v1';
+
+function readInitialModeState(): { mode: GameMode; isFirstVisit: boolean } {
+  try {
+    const saved = localStorage.getItem(LAST_MODE_STORAGE_KEY);
+    if (saved === 'character' || saved === 'anime') {
+      return { mode: saved, isFirstVisit: false };
+    }
+    if (saved === 'tag-blitz') {
+      const rawStats = localStorage.getItem('bgm_conn_stats_v2');
+      if (rawStats) {
+        const parsed = JSON.parse(rawStats) as {
+          playedDays?: string[];
+          unlockedAchievements?: string[];
+        };
+        const unlocked =
+          (Array.isArray(parsed.playedDays) && parsed.playedDays.length >= TAG_BLITZ_UNLOCK_DAYS) ||
+          (Array.isArray(parsed.unlockedAchievements) &&
+            parsed.unlockedAchievements.includes('days-3'));
+        if (unlocked) {
+          return { mode: 'tag-blitz', isFirstVisit: false };
+        }
+      }
+      return { mode: 'character', isFirstVisit: false };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { mode: 'character', isFirstVisit: true };
+}
+
+function persistLastMode(nextMode: GameMode): void {
+  try {
+    localStorage.setItem(LAST_MODE_STORAGE_KEY, nextMode);
+  } catch {
+    // ignore
+  }
+}
+
+function getLocalChinaDateFallback(): string {
+  const now = new Date();
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
+  const cst = new Date(utcMs + 8 * 3600_000);
+  const y = cst.getFullYear();
+  const m = String(cst.getMonth() + 1).padStart(2, '0');
+  const d = String(cst.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function App() {
+  const [lang, setLang] = useState<Lang>(() => detectInitialLang());
+  const ui = getUI(lang);
+
+  const [today, setToday] = useState<string>(() => getLocalChinaDateFallback());
+  const [archiveDates, setArchiveDates] = useState<string[]>([]);
+  const [initialModeState] = useState(() => readInitialModeState());
+  const [mode, setMode] = useState<GameMode>(initialModeState.mode);
+  const [showModeGuide, setShowModeGuide] = useState<boolean>(initialModeState.isFirstVisit);
+  const [playType, setPlayType] = useState<PlayType>('daily');
+  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalChinaDateFallback());
+  const [endlessNonce, setEndlessNonce] = useState<string>('');
+
+  const [puzzle, setPuzzle] = useState<PuzzleResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [visualTheme, setVisualTheme] = useState<'zine' | 'clean'>(() => {
+    try {
+      return localStorage.getItem('bgm_conn_visual_theme_v1') === 'clean' ? 'clean' : 'zine';
+    } catch {
+      return 'zine';
+    }
+  });
+  const [showCharName, setShowCharName] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('bgm_conn_char_name');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [showCharSource, setShowCharSource] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('bgm_conn_char_source') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [previewTile, setPreviewTile] = useState<TileItem | null>(null);
+  const [openArchive, setOpenArchive] = useState<boolean>(false);
+  const [openHelp, setOpenHelp] = useState<boolean>(false);
+  const [openResult, setOpenResult] = useState<boolean>(false);
+  const [openStats, setOpenStats] = useState<boolean>(false);
+  const [openAchievements, setOpenAchievements] = useState<boolean>(false);
+  const [openSettings, setOpenSettings] = useState<boolean>(false);
+
+  const game = useGameState(puzzle, showCharSource, lang);
+
+  useEffect(() => {
+    if (mode === 'tag-blitz' && !game.tagBlitzUnlocked) {
+      setMode('character');
+      persistLastMode('character');
+    }
+  }, [mode, game.tagBlitzUnlocked]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    persistLang(lang);
+  }, [lang]);
+
+  useEffect(() => {
+    document.documentElement.classList.remove('dark');
+    document.documentElement.dataset.theme = visualTheme;
+    try {
+      localStorage.setItem('bgm_conn_visual_theme_v1', visualTheme);
+    } catch {
+      // ignore
+    }
+  }, [visualTheme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bgm_conn_char_name', showCharName ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [showCharName]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bgm_conn_char_source', showCharSource ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [showCharSource]);
+
+  useEffect(() => {
+    fetch('/api/meta')
+      .then((r) => (r.ok ? (r.json() as Promise<MetaResponse>) : null))
+      .then((data) => {
+        if (data?.today) {
+          setToday(data.today);
+          setSelectedDate((prev) => prev || data.today);
+          setArchiveDates(data.archiveDates ?? []);
+        }
+      })
+      .catch(() => {
+        // 保留本地兜底日期
+      });
+  }, []);
+
+  const fetchPuzzle = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const qs = new URLSearchParams({ mode });
+      if (playType === 'endless') {
+        qs.set('endless', '1');
+        if (endlessNonce) qs.set('seed', endlessNonce);
+      } else if (playType === 'archive' && selectedDate) {
+        qs.set('date', selectedDate);
+      }
+
+      const resp = await fetch(`/api/puzzle?${qs.toString()}`);
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const data = (await resp.json()) as PuzzleResponse;
+      setPuzzle(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : ui.unknownError);
+    } finally {
+      setLoading(false);
+    }
+  }, [mode, playType, selectedDate, endlessNonce, ui.unknownError]);
+
+  useEffect(() => {
+    void fetchPuzzle();
+  }, [fetchPuzzle]);
+
+  useEffect(() => {
+    if (game.status === 'won' || game.status === 'lost') {
+      const timer = window.setTimeout(() => setOpenResult(true), 650);
+      return () => window.clearTimeout(timer);
+    }
+  }, [game.status]);
+
+  const handleChangeMode = (nextMode: GameMode) => {
+    if (nextMode === 'tag-blitz' && !game.tagBlitzUnlocked) return;
+    setMode(nextMode);
+    persistLastMode(nextMode);
+    setShowModeGuide(false);
+    if (playType === 'endless') {
+      setEndlessNonce(Math.random().toString(36).slice(2, 10));
+    }
+  };
+
+  const handleDismissModeGuide = () => {
+    persistLastMode(mode);
+    setShowModeGuide(false);
+  };
+
+  const handleSelectDaily = () => {
+    setPlayType('daily');
+    setSelectedDate(today);
+  };
+
+  const handlePickArchiveDate = (date: string) => {
+    setSelectedDate(date);
+    setPlayType(date === today ? 'daily' : 'archive');
+  };
+
+  const handleStartEndless = () => {
+    setPlayType('endless');
+    setEndlessNonce(Math.random().toString(36).slice(2, 10));
+  };
+
+  const handleToggleLang = () => {
+    setLang((prev) => (prev === 'zh' ? 'en' : 'zh'));
+  };
+
+  const charModeText = getModeText('character', lang);
+  const animeModeText = getModeText('anime', lang);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header
+        lang={lang}
+        mode={mode}
+        playType={playType}
+        selectedDate={selectedDate}
+        today={today}
+        puzzle={puzzle}
+        showCharName={showCharName}
+        showCharSource={showCharSource}
+        tagBlitzUnlocked={game.tagBlitzUnlocked}
+        endlessUnlocked={game.endlessUnlocked}
+        visualTheme={visualTheme}
+        onToggleTheme={() => setVisualTheme((t) => (t === 'zine' ? 'clean' : 'zine'))}
+        onChangeMode={handleChangeMode}
+        onSelectDaily={handleSelectDaily}
+        onOpenArchive={() => setOpenArchive(true)}
+        onStartEndless={handleStartEndless}
+        onToggleCharName={() => setShowCharName((s) => !s)}
+        onToggleCharSource={() => setShowCharSource((s) => !s)}
+        onOpenHelp={() => setOpenHelp(true)}
+        onOpenStats={() => setOpenStats(true)}
+        onOpenAchievements={() => setOpenAchievements(true)}
+        onOpenSettings={() => setOpenSettings(true)}
+      />
+
+      {showModeGuide && (
+        <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 mb-2 animate-pop-in">
+          <div className="p-2.5 sm:p-3 rounded-xl bg-[#FFFDF5] dark:bg-zinc-900 zine-box-sm">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-black text-zinc-800 dark:text-zinc-100">
+                {lang === 'en'
+                  ? 'Pick a mode to start (switch anytime above)'
+                  : '今天想先猜哪边？（随时可在上方切换，下次自动记住）'}
+              </span>
+              <button
+                type="button"
+                onClick={handleDismissModeGuide}
+                aria-label={lang === 'en' ? 'Dismiss' : '关闭引导'}
+                className="p-1 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-500"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleChangeMode('character')}
+                className={`text-left p-2.5 rounded-lg border-2 border-zinc-950 dark:border-zinc-200 transition-transform active:translate-y-[1px] ${
+                  mode === 'character'
+                    ? 'bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
+                    : 'bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700'
+                }`}
+              >
+                <div className="text-xs sm:text-sm font-black">{charModeText.title}</div>
+                <div
+                  className={`text-[11px] font-bold mt-0.5 ${
+                    mode === 'character' ? 'text-zinc-900/80' : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {charModeText.tagline}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangeMode('anime')}
+                className={`text-left p-2.5 rounded-lg border-2 border-zinc-950 dark:border-zinc-200 transition-transform active:translate-y-[1px] ${
+                  mode === 'anime'
+                    ? 'bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
+                    : 'bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700'
+                }`}
+              >
+                <div className="text-xs sm:text-sm font-black">{animeModeText.title}</div>
+                <div
+                  className={`text-[11px] font-bold mt-0.5 ${
+                    mode === 'anime' ? 'text-zinc-900/80' : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {animeModeText.tagline}
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {game.toast && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-md flex justify-center">
+          <div
+            key={game.toast.id}
+            className={`px-4 py-2 rounded-xl font-black text-sm zine-box animate-pop-in text-center ${
+              game.toast.tone === 'warning'
+                ? 'bg-[#FFD600] text-zinc-950'
+                : game.toast.tone === 'success'
+                  ? 'bg-[#A3E635] text-zinc-950'
+                  : game.toast.tone === 'danger'
+                    ? 'bg-[#FF5C8D] text-zinc-950'
+                    : 'bg-zinc-950 text-white dark:bg-zinc-100 dark:text-zinc-950'
+            }`}
+          >
+            {game.toast.text}
+          </div>
+        </div>
+      )}
+
+      {game.achievementToast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-md flex justify-center">
+          <div className="px-4 py-2 rounded-xl font-black text-xs sm:text-sm bg-[#FFD600] text-zinc-950 border-2 border-zinc-950 shadow-[4px_4px_0px_#18181B] animate-pop-in text-center">
+            {game.achievementToast}
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1 w-full">
+        {loading ? (
+          <div className="max-w-3xl mx-auto px-4 py-20 flex flex-col items-center justify-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#FF5C8D] text-zinc-950 zine-box flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+            <p className="text-sm font-black tracking-wide">{ui.loadingText}</p>
+          </div>
+        ) : error || !puzzle ? (
+          <div className="max-w-md mx-auto px-4 py-16 text-center">
+            <div className="p-6 rounded-2xl bg-white dark:bg-zinc-900 zine-box">
+              <AlertTriangle className="w-10 h-10 text-[#FF5C8D] mx-auto mb-2" />
+              <h2 className="text-base font-black mb-1">{ui.loadErrorTitle}</h2>
+              <p className="text-xs font-bold text-zinc-500 mb-4">{error ?? ui.unknownError}</p>
+              <button
+                type="button"
+                onClick={() => void fetchPuzzle()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm bg-[#FFD600] text-zinc-950 zine-btn"
+              >
+                <RefreshCw className="w-4 h-4" />
+                {ui.reloadBtn}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <Board
+            lang={lang}
+            puzzle={puzzle}
+            tiles={game.tiles}
+            selectedIds={game.selectedIds}
+            hintedIds={game.hintedIds}
+            solvedLevels={game.solvedLevels}
+            mistakesLeft={game.mistakesLeft}
+            hintsLeft={game.hintsLeft}
+            status={game.status}
+            shakingIds={game.shakingIds}
+            jumpingIds={game.jumpingIds}
+            showCharName={showCharName}
+            showCharSource={showCharSource}
+            onToggleSelect={game.toggleSelect}
+            onPreviewTile={(t) => {
+              setPreviewTile(t);
+              game.recordZoom();
+            }}
+            onShuffle={game.shuffleTiles}
+            onDeselectAll={game.deselectAll}
+            onUseHint={game.useHint}
+            onSubmit={game.submitGuess}
+            onOpenResult={() => setOpenResult(true)}
+            onBgmClick={game.recordBgmClick}
+          />
+        )}
+      </main>
+
+      <footer className="w-full py-4 text-center text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+        {ui.footerPrefix}{' '}
+        <a
+          href="https://bgm.tv"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline decoration-2 decoration-[#FF5C8D] hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {ui.footerSite}
+        </a>{' '}
+        · {ui.footerSuffix}
+      </footer>
+
+      {previewTile && (
+        <PreviewModal
+          lang={lang}
+          tile={previewTile}
+          mode={mode}
+          showCharName={showCharName}
+          showCharSource={showCharSource}
+          allowBgmLink={game.status !== 'playing'}
+          onBgmClick={game.recordBgmClick}
+          onClose={() => setPreviewTile(null)}
+        />
+      )}
+
+      {openArchive && (
+        <ArchiveModal
+          lang={lang}
+          dates={archiveDates.length > 0 ? archiveDates : [today]}
+          today={today}
+          selectedDate={selectedDate}
+          mode={mode}
+          stats={game.stats}
+          historyMap={game.historyMap}
+          onPickDate={handlePickArchiveDate}
+          onClose={() => setOpenArchive(false)}
+        />
+      )}
+
+      {openResult && (
+        <ResultModal
+          lang={lang}
+          puzzle={puzzle}
+          status={game.status}
+          mistakesLeft={game.mistakesLeft}
+          solvedLevels={game.solvedLevels}
+          guessHistory={game.guessHistory}
+          guessTileIds={game.guessTileIds}
+          endlessUnlocked={game.endlessUnlocked}
+          shareText={game.shareText}
+          onStartEndless={handleStartEndless}
+          onShare={game.recordShare}
+          onClose={() => setOpenResult(false)}
+        />
+      )}
+
+      {openSettings && (
+        <SettingsModal
+          lang={lang}
+          visualTheme={visualTheme}
+          showCharName={showCharName}
+          showCharSource={showCharSource}
+          status={game.status}
+          stats={game.stats}
+          revealUnlocked={game.revealUnlocked}
+          onToggleLang={handleToggleLang}
+          onChangeTheme={setVisualTheme}
+          onToggleCharName={() => setShowCharName((s) => !s)}
+          onToggleCharSource={() => setShowCharSource((s) => !s)}
+          onResetCurrent={game.resetCurrentPuzzle}
+          onRevealAll={game.revealAll}
+          onExportSave={game.exportSaveData}
+          onImportSave={game.importSaveData}
+          onClose={() => setOpenSettings(false)}
+        />
+      )}
+
+      {openStats && (
+        <StatsModal
+          lang={lang}
+          stats={game.stats}
+          historyList={game.historyList}
+          hasCurrentResult={game.status !== 'playing' || game.guessHistory.length > 0}
+          onOpenCurrentResult={() => setOpenResult(true)}
+          onClose={() => setOpenStats(false)}
+        />
+      )}
+
+      {openAchievements && (
+        <AchievementsModal
+          lang={lang}
+          stats={game.stats}
+          onClose={() => setOpenAchievements(false)}
+        />
+      )}
+
+      {openHelp && <HelpModal lang={lang} onClose={() => setOpenHelp(false)} />}
+    </div>
+  );
+}

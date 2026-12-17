@@ -1,0 +1,948 @@
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  Globe,
+  Infinity as InfinityIcon,
+  Palette,
+  RotateCcw,
+  Trophy,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import {
+  DIFFICULTY_THEMES,
+  MAX_MISTAKES,
+  type DifficultyLevel,
+  type GameMode,
+  type PuzzleResponse,
+  type TileItem,
+} from '../../shared/schema';
+import type { GameStatus, PlayerStats, PuzzleHistoryRecord } from '../hooks/useGameState';
+import { ACHIEVEMENT_CATALOG, getAchievementCopy } from '../utils/achievements';
+import { formatIssueLabel, getVerdictCopy } from '../utils/flavor-copy';
+import {
+  getDifficultyLabel,
+  getModeText,
+  getTileDisplayName,
+  getTileSecondaryName,
+  getTileSubText,
+  getUI,
+  type Lang,
+} from '../utils/i18n';
+import { SharePoster } from './SharePoster';
+
+function ModalShell({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl bg-[#FAF8F5] dark:bg-zinc-900 zine-box p-5 animate-pop-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b-2 border-zinc-950 dark:border-zinc-700">
+          <h2 className="text-lg font-black tracking-tight">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-white dark:bg-zinc-800 zine-btn"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 1. 大图预览弹窗
+ */
+export function PreviewModal({
+  lang,
+  tile,
+  mode,
+  showCharName = true,
+  showCharSource = false,
+  allowBgmLink,
+  onBgmClick,
+  onClose,
+}: {
+  lang: Lang;
+  tile: TileItem;
+  mode: GameMode;
+  showCharName?: boolean;
+  showCharSource?: boolean;
+  allowBgmLink: boolean;
+  onBgmClick?: () => void;
+  onClose: () => void;
+}) {
+  const ui = getUI(lang);
+  const displayName = getTileDisplayName(tile, lang);
+  const secondaryName = getTileSecondaryName(tile, lang);
+  const displaySub = getTileSubText(tile, lang);
+
+  return (
+    <ModalShell title={ui.previewModalTitle} onClose={onClose}>
+      <div className="flex flex-col items-center">
+        {tile.imageUrl ? (
+          <img
+            src={tile.imageUrl}
+            alt={displayName}
+            referrerPolicy="no-referrer"
+            className="w-full max-h-[55vh] object-contain rounded-xl border-2 border-zinc-950 dark:border-zinc-100 bg-zinc-950/5"
+          />
+        ) : (
+          <div className="w-full h-48 rounded-xl bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center font-black text-3xl">
+            {displayName.slice(0, 1)}
+          </div>
+        )}
+
+        <div className="w-full mt-3 text-center">
+          {(mode !== 'character' || allowBgmLink || showCharName) ? (
+            <>
+              <h3 className="text-lg font-black">{displayName}</h3>
+              {secondaryName && (
+                <p className="text-xs font-bold text-zinc-500 mt-0.5">{secondaryName}</p>
+              )}
+            </>
+          ) : (
+            <p className="text-xs font-bold text-zinc-400">
+              {lang === 'en' ? 'Character name hidden' : '已隐藏角色名'}
+            </p>
+          )}
+          {mode === 'character' && displaySub && (allowBgmLink || showCharSource) && (
+            <p className="text-xs font-black text-[#FF5C8D] mt-1">{ui.sourcePrefix(displaySub)}</p>
+          )}
+        </div>
+
+        {allowBgmLink && (
+          <a
+            href={tile.bgmUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onBgmClick}
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs bg-[#FF5C8D] text-zinc-950 zine-btn"
+          >
+            {ui.gotoBgm}
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        )}
+      </div>
+    </ModalShell>
+  );
+}
+
+/**
+ * 2. 往期 14 天回溯弹窗
+ */
+export function ArchiveModal({
+  lang,
+  dates,
+  today,
+  selectedDate,
+  mode,
+  stats,
+  historyMap,
+  onPickDate,
+  onClose,
+}: {
+  lang: Lang;
+  dates: string[];
+  today: string;
+  selectedDate: string;
+  mode: GameMode;
+  stats: PlayerStats;
+  historyMap: Record<string, PuzzleHistoryRecord>;
+  onPickDate: (date: string) => void;
+  onClose: () => void;
+}) {
+  const ui = getUI(lang);
+  return (
+    <ModalShell title={ui.archiveModalTitle} onClose={onClose}>
+      <p className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mb-3">
+        {ui.archiveModalDesc}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {dates.map((d) => {
+          const isToday = d === today;
+          const isCurrent = d === selectedDate;
+          const playType = isToday ? 'daily' : 'archive';
+          const puzzleId = `${mode}:${playType}:${mode}-${d}`;
+          const record = stats.completedIds[puzzleId];
+          const hist = historyMap[puzzleId];
+
+          return (
+            <button
+              key={d}
+              type="button"
+              onClick={() => {
+                onPickDate(d);
+                onClose();
+              }}
+              className={`flex flex-col gap-1.5 px-3 py-2.5 rounded-xl border-2 border-zinc-950 dark:border-zinc-100 text-left transition-all ${
+                isCurrent
+                  ? 'bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
+                  : 'bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1 w-full">
+                <div>
+                  <p className="text-sm font-black leading-tight">{d}</p>
+                  <p className="text-[10px] font-bold opacity-75">
+                    {isToday ? ui.todayTag : ui.archiveTag}
+                  </p>
+                </div>
+                {hist ? (
+                  <span
+                    className={`text-[10px] font-black px-1.5 py-0.5 rounded border border-zinc-950 ${
+                      hist.status === 'won'
+                        ? 'bg-[#A3E635] text-zinc-950'
+                        : 'bg-zinc-200 text-zinc-900'
+                    }`}
+                  >
+                    {hist.solvedCount}/4
+                  </span>
+                ) : record === 'won' ? (
+                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#A3E635] text-zinc-950 border border-zinc-950">
+                    {ui.clearedTag}
+                  </span>
+                ) : record === 'lost' ? (
+                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-zinc-300 text-zinc-900 border border-zinc-950">
+                    {ui.revealedTag}
+                  </span>
+                ) : null}
+              </div>
+
+              {/* 迷你逐轮猜测色块矩阵 */}
+              {hist && hist.guessHistory.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {hist.guessHistory.map((row, rIdx) => (
+                    <div key={rIdx} className="inline-flex gap-0.5">
+                      {row.map((lv, cIdx) => (
+                        <span
+                          key={cIdx}
+                          className="w-2 h-2 rounded-[2px] border border-zinc-950/60"
+                          style={{ backgroundColor: DIFFICULTY_THEMES[lv].colorHex }}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </ModalShell>
+  );
+}
+
+/**
+ * 3A. 本局结算与带图分享弹窗
+ */
+export function ResultModal({
+  lang,
+  puzzle,
+  status,
+  mistakesLeft,
+  solvedLevels,
+  guessHistory,
+  guessTileIds,
+  endlessUnlocked,
+  shareText,
+  onStartEndless,
+  onShare,
+  onClose,
+}: {
+  lang: Lang;
+  puzzle: PuzzleResponse | null;
+  status: GameStatus;
+  mistakesLeft: number;
+  solvedLevels: DifficultyLevel[];
+  guessHistory: DifficultyLevel[][];
+  guessTileIds: number[][];
+  endlessUnlocked: boolean;
+  shareText: string;
+  onStartEndless: () => void;
+  onShare?: () => void;
+  onClose: () => void;
+}) {
+  const ui = getUI(lang);
+  const verdict =
+    puzzle && status !== 'playing'
+      ? getVerdictCopy({
+          status,
+          mistakesLeft,
+          maxMistakes: MAX_MISTAKES,
+          solvedCount: solvedLevels.length,
+          guessCount: guessHistory.length,
+          hintsUsed: 0,
+          seedNum: puzzle.puzzleNumber + guessHistory.length,
+          lang,
+        })
+      : null;
+
+  return (
+    <ModalShell title={ui.resultModalTitle} onClose={onClose}>
+      {puzzle && verdict && (
+        <div
+          className={`mb-4 p-3.5 rounded-xl border-2 border-zinc-950 dark:border-zinc-100 text-center ${
+            verdict.tone === 'perfect'
+              ? 'bg-[#FFD600] text-zinc-950'
+              : verdict.tone === 'win' || verdict.tone === 'clutch'
+                ? 'bg-[#A3E635] text-zinc-950'
+                : verdict.tone === 'near'
+                  ? 'bg-[#38BDF8] text-zinc-950'
+                  : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100'
+          }`}
+        >
+          <span className="inline-block text-[10px] font-black px-2 py-0.5 rounded bg-zinc-950 text-white mb-1">
+            {verdict.badge} ·{' '}
+            {puzzle.playType === 'endless'
+              ? ui.endlessRoundTag
+              : formatIssueLabel(puzzle.date, lang)}
+          </span>
+          <div className="flex items-center justify-center gap-1.5 font-black text-base">
+            <Trophy className="w-4 h-4 shrink-0" />
+            <span>{verdict.headline}</span>
+          </div>
+          <p className="text-xs font-bold opacity-85 mt-1">{verdict.subline}</p>
+        </div>
+      )}
+
+      {puzzle && (
+        <SharePoster
+          lang={lang}
+          puzzle={puzzle}
+          status={status}
+          mistakesLeft={mistakesLeft}
+          solvedLevels={solvedLevels}
+          guessHistory={guessHistory}
+          guessTileIds={guessTileIds}
+          shareText={shareText}
+          onShare={onShare}
+        />
+      )}
+
+      {endlessUnlocked && (
+        <button
+          type="button"
+          onClick={() => {
+            onStartEndless();
+            onClose();
+          }}
+          className="mt-3 w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm bg-[#A3E635] text-zinc-950 zine-btn"
+        >
+          <InfinityIcon className="w-4 h-4" />
+          {ui.playAnotherEndless}
+        </button>
+      )}
+    </ModalShell>
+  );
+}
+
+/**
+ * 3B. 独立生涯统计与 12 项成就图鉴面板
+ */
+function formatDuration(sec?: number): string {
+  if (!sec || sec <= 0) return '';
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}m${String(s).padStart(2, '0')}s` : `${s}s`;
+}
+
+export function StatsModal({
+  lang,
+  stats,
+  historyList,
+  hasCurrentResult,
+  onOpenCurrentResult,
+  onClose,
+}: {
+  lang: Lang;
+  stats: PlayerStats;
+  historyList: PuzzleHistoryRecord[];
+  hasCurrentResult: boolean;
+  onOpenCurrentResult: () => void;
+  onClose: () => void;
+}) {
+  const ui = getUI(lang);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const winRate = stats.played > 0 ? Math.round((stats.won / stats.played) * 100) : 0;
+
+  return (
+    <ModalShell title={lang === 'en' ? 'Stats & History' : '统计与历史战绩'} onClose={onClose}>
+      <div className="grid grid-cols-4 gap-2 mb-3">
+        {[
+          { label: ui.kpiPlayed, value: stats.played },
+          { label: ui.kpiWinRate, value: `${winRate}%` },
+          { label: ui.kpiStreak, value: stats.currentStreak },
+          { label: ui.kpiDays, value: stats.playedDays.length },
+        ].map((kpi) => (
+          <div
+            key={kpi.label}
+            className="bg-white dark:bg-zinc-800 rounded-xl p-2.5 text-center border-2 border-zinc-950 dark:border-zinc-100"
+          >
+            <p className="text-lg font-black leading-none">{kpi.value}</p>
+            <p className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 mt-1">
+              {kpi.label}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {hasCurrentResult && (
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onOpenCurrentResult();
+          }}
+          className="mb-4 w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs bg-[#FFD600] text-zinc-950 zine-btn"
+        >
+          {ui.viewCurrentPoster}
+        </button>
+      )}
+
+      {/* 历史战绩详情列表 */}
+      <div className="pt-2 border-t-2 border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-center justify-between text-xs font-black mb-2">
+          <span>{lang === 'en' ? 'Recent Boards' : '历史战绩'}</span>
+          <span className="font-mono text-zinc-500">{historyList.length}</span>
+        </div>
+
+        {historyList.length === 0 ? (
+          <p className="text-xs font-bold text-zinc-500 text-center py-6">
+            {lang === 'en'
+              ? 'No finished boards yet. Complete a puzzle to record your history.'
+              : '还没有已结算的对局记录，打完一局后这里会完整保存你的每次推理。'}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {historyList.map((rec) => {
+              const modeLabel = getModeText(rec.mode, lang).title;
+              const isExpanded = expandedId === rec.puzzleId;
+              const issue =
+                rec.playType === 'endless'
+                  ? ui.endlessRoundTag
+                  : formatIssueLabel(rec.date, lang);
+              const hearts =
+                '♥'.repeat(rec.mistakesLeft) +
+                '♡'.repeat(Math.max(0, MAX_MISTAKES - rec.mistakesLeft));
+              const dur = formatDuration(rec.elapsedSec);
+
+              return (
+                <div
+                  key={rec.puzzleId}
+                  className="rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-700 overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(isExpanded ? null : rec.puzzleId)}
+                    className="w-full px-3 py-2.5 text-left flex items-center justify-between gap-2 hover:bg-zinc-50 dark:hover:bg-zinc-700/50 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-black">{issue}</span>
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200">
+                          {modeLabel}
+                        </span>
+                        <span
+                          className={`text-[10px] font-black px-1.5 py-0.5 rounded border border-zinc-950 ${
+                            rec.status === 'won'
+                              ? 'bg-[#A3E635] text-zinc-950'
+                              : 'bg-zinc-200 text-zinc-900'
+                          }`}
+                        >
+                          {lang === 'en' ? `${rec.solvedCount}/4` : `中 ${rec.solvedCount}/4`}
+                        </span>
+                      </div>
+                      <p className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 mt-1 font-mono">
+                        {hearts}
+                        {dur ? ` · ${dur}` : ''}
+                        {rec.guessHistory.length > 0
+                          ? ` · ${rec.guessHistory.length}${lang === 'en' ? ' guesses' : ' 轮'}`
+                          : ''}
+                      </p>
+                    </div>
+
+                    {/* 右侧迷你逐轮色块矩阵 */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-col gap-0.5">
+                        {rec.guessHistory.slice(0, 8).map((row, rIdx) => (
+                          <div key={rIdx} className="flex gap-0.5">
+                            {row.map((lv, cIdx) => (
+                              <span
+                                key={cIdx}
+                                className="w-2.5 h-2.5 rounded-[2px] border border-zinc-950/60"
+                                style={{ backgroundColor: DIFFICULTY_THEMES[lv].colorHex }}
+                              />
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                      <ChevronDown
+                        className={`w-4 h-4 text-zinc-400 transition-transform ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {/* 展开后展示当期 4 组暗线分类快照 */}
+                  {isExpanded && rec.groupsSummary && rec.groupsSummary.length > 0 && (
+                    <div className="px-3 pb-2.5 pt-1.5 border-t border-zinc-200 dark:border-zinc-700 space-y-1 bg-zinc-50/70 dark:bg-zinc-900/50">
+                      {rec.groupsSummary.map((g) => {
+                        const solved = rec.solvedLevels.includes(g.level);
+                        const title = lang === 'en' ? g.categoryEn || g.category : g.category;
+                        return (
+                          <div
+                            key={g.level}
+                            className="flex items-center justify-between gap-2 text-[11px]"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-sm border border-zinc-950 shrink-0"
+                                style={{ backgroundColor: DIFFICULTY_THEMES[g.level].colorHex }}
+                              />
+                              <span className="font-bold truncate">{title}</span>
+                            </div>
+                            <span
+                              className={`shrink-0 text-[10px] font-black ${
+                                solved ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-400'
+                              }`}
+                            >
+                              {solved
+                                ? lang === 'en'
+                                  ? 'Solved'
+                                  : '已破译'
+                                : lang === 'en'
+                                  ? 'Missed'
+                                  : '未解'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </ModalShell>
+  );
+}
+
+/**
+ * 3C. 独立成就页面弹窗（与统计解耦，轻巧清爽）
+ */
+export function AchievementsModal({
+  lang,
+  stats,
+  onClose,
+}: {
+  lang: Lang;
+  stats: PlayerStats;
+  onClose: () => void;
+}) {
+  const ui = getUI(lang);
+  const unlockedSet = new Set(stats.unlockedAchievements);
+  const unlockedCount = stats.unlockedAchievements.length;
+  const totalAch = ACHIEVEMENT_CATALOG.length;
+
+  const sortedCatalog = [...ACHIEVEMENT_CATALOG].sort((a, b) => {
+    const au = unlockedSet.has(a.id) ? 0 : 1;
+    const bu = unlockedSet.has(b.id) ? 0 : 1;
+    return au - bu;
+  });
+
+  return (
+    <ModalShell title={lang === 'en' ? 'Achievements' : '成就'} onClose={onClose}>
+      <div className="mb-3">
+        <div className="flex items-center justify-between text-xs font-black mb-1">
+          <span>{ui.achProgressLabel}</span>
+          <span className="font-mono text-[#FF5C8D]">
+            {unlockedCount} / {totalAch}
+          </span>
+        </div>
+        <div className="w-full h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 overflow-hidden">
+          <div
+            className="h-full bg-[#FF5C8D] transition-all duration-300"
+            style={{ width: `${Math.round((unlockedCount / totalAch) * 100)}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        {sortedCatalog.map((ach) => {
+          const isUnlocked = unlockedSet.has(ach.id);
+          const isHidden = Boolean(ach.secret && !isUnlocked);
+          const copy = getAchievementCopy(ach, lang);
+          const unlockDate = stats.achievementDates?.[ach.id];
+
+          return (
+            <div
+              key={ach.id}
+              className={`flex items-start justify-between gap-2.5 px-3 py-2 rounded-xl border-2 transition-colors ${
+                isUnlocked
+                  ? 'bg-white dark:bg-zinc-800 border-zinc-950 dark:border-[#FFD600]'
+                  : 'bg-zinc-100/75 dark:bg-zinc-800/40 border-zinc-300 dark:border-zinc-700/80 opacity-75'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span
+                  className={`w-5 text-center shrink-0 text-sm leading-5 font-black select-none ${
+                    isUnlocked ? '' : 'opacity-60'
+                  }`}
+                >
+                  {isUnlocked ? '🏆' : isHidden ? '？' : '🔒'}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-black leading-snug">
+                    {isHidden ? '？？？' : copy.title}
+                  </p>
+                  <p className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 leading-snug mt-0.5">
+                    {isHidden ? (lang === 'en' ? 'Hidden achievement' : '隐藏成就') : copy.desc}
+                  </p>
+                  {isUnlocked && copy.rewardNote && (
+                    <p className="mt-0.5 text-[10px] font-black text-[#D84A76] dark:text-[#FF5C8D]">
+                      {copy.rewardNote}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {isUnlocked && unlockDate && (
+                <div className="shrink-0 text-right font-mono">
+                  <p className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500">
+                    {unlockDate}
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </ModalShell>
+  );
+}
+
+/**
+ * 4. 设置与高级功能弹窗（主题 / 国际模式语言切换 / 重置本局 / 14天解锁后的揭晓答案 / 存档码 JSON）
+ */
+export function SettingsModal({
+  lang,
+  visualTheme,
+  showCharName,
+  showCharSource,
+  status,
+  stats,
+  revealUnlocked,
+  onToggleLang,
+  onChangeTheme,
+  onToggleCharName,
+  onToggleCharSource,
+  onResetCurrent,
+  onRevealAll,
+  onExportSave,
+  onImportSave,
+  onClose,
+}: {
+  lang: Lang;
+  visualTheme: 'zine' | 'clean';
+  showCharName: boolean;
+  showCharSource: boolean;
+  status: GameStatus;
+  stats: PlayerStats;
+  revealUnlocked: boolean;
+  onToggleLang: () => void;
+  onChangeTheme: (theme: 'zine' | 'clean') => void;
+  onToggleCharName: () => void;
+  onToggleCharSource: () => void;
+  onResetCurrent: () => void;
+  onRevealAll: () => void;
+  onExportSave: () => string;
+  onImportSave: (raw: string) => { ok: boolean; message: string };
+  onClose: () => void;
+}) {
+  const ui = getUI(lang);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [copiedSave, setCopiedSave] = useState(false);
+
+  const handleCopyExport = async () => {
+    const json = onExportSave();
+    try {
+      await navigator.clipboard.writeText(json);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = json;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedSave(true);
+    window.setTimeout(() => setCopiedSave(false), 2000);
+  };
+
+  const handleDownloadExport = () => {
+    const json = onExportSave();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bangumi-16-save-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDoImport = () => {
+    const res = onImportSave(importText.trim());
+    setImportMsg(res.message);
+    if (res.ok) {
+      setImportText('');
+    }
+  };
+
+  return (
+    <ModalShell title={ui.settingsModalTitle} onClose={onClose}>
+      <div className="space-y-3">
+        {/* 外观、语言与辅助 */}
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={onToggleLang}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#38BDF8]" />
+              {ui.langLabel}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-[#FFD600] text-zinc-950 border border-zinc-950">
+              {lang === 'en' ? ui.langEn : ui.langZh}
+            </span>
+          </button>
+
+          <div className="p-3 rounded-xl bg-white border-2 border-zinc-950 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-black">
+              <Palette className="w-4 h-4 text-[#FF5C8D]" />
+              <span>{ui.themeLabel}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeTheme('zine')}
+                className={`p-2 rounded-lg text-left border-2 transition-all ${
+                  visualTheme === 'zine'
+                    ? 'border-zinc-950 bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                }`}
+              >
+                <div className="text-xs font-black">{ui.themeZine}</div>
+                <div className="text-[10px] font-bold opacity-75 mt-0.5">
+                  {lang === 'en' ? 'Pop ink & comic grid' : '粗边撞色 · 点阵漫画'}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeTheme('clean')}
+                className={`p-2 rounded-lg text-left border-2 transition-all ${
+                  visualTheme === 'clean'
+                    ? 'border-rose-500 bg-rose-50 text-rose-950 shadow-sm'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                }`}
+              >
+                <div className="text-xs font-black">{ui.themeClean}</div>
+                <div className="text-[10px] font-bold opacity-75 mt-0.5">
+                  {lang === 'en' ? 'Hairline & classic flat' : '细线平铺 · 经典番组感'}
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <label className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black cursor-pointer">
+            <span>{ui.charNameSetting}</span>
+            <input
+              type="checkbox"
+              checked={showCharName}
+              onChange={onToggleCharName}
+              className="w-4 h-4 accent-[#FF5C8D] cursor-pointer"
+            />
+          </label>
+
+          <label className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black cursor-pointer">
+            <span>{ui.charSourceSetting}</span>
+            <input
+              type="checkbox"
+              checked={showCharSource}
+              onChange={onToggleCharSource}
+              className="w-4 h-4 accent-[#FF5C8D] cursor-pointer"
+            />
+          </label>
+        </div>
+
+        {/* 当前对局操作 */}
+        <div className="pt-2 border-t-2 border-zinc-200 dark:border-zinc-800 space-y-2">
+          <p className="text-[11px] font-black text-zinc-500">{ui.currentRoundSection}</p>
+          <div className={`grid gap-2 ${revealUnlocked ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <button
+              type="button"
+              onClick={() => {
+                onResetCurrent();
+                onClose();
+              }}
+              className="inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs bg-white dark:bg-zinc-800 zine-btn"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {ui.resetRoundBtn}
+            </button>
+
+            {revealUnlocked && (
+              <button
+                type="button"
+                disabled={status !== 'playing'}
+                onClick={() => {
+                  onRevealAll();
+                  onClose();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 zine-btn"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                {ui.revealAllBtn}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 折叠的高级功能：个人数据导入 / 导出 */}
+        <div className="pt-2 border-t-2 border-zinc-200 dark:border-zinc-800">
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((o) => !o)}
+            className="w-full flex items-center justify-between text-xs font-black text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 py-1"
+          >
+            <span>{ui.advancedSaveHeader}</span>
+            <ChevronDown
+              className={`w-4 h-4 transition-transform ${advancedOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {advancedOpen && (
+            <div className="mt-2.5 space-y-2.5 p-3 rounded-xl bg-white dark:bg-zinc-950 border-2 border-zinc-950 dark:border-zinc-700 animate-pop-in">
+              <p className="text-[11px] font-bold text-zinc-500">
+                {ui.savedDaysNote(stats.playedDays.length)}
+              </p>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyExport()}
+                  className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs bg-[#FFD600] text-zinc-950 zine-btn"
+                >
+                  {copiedSave ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedSave ? ui.copiedSaveBtn : ui.copySaveBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadExport}
+                  className="inline-flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs bg-white dark:bg-zinc-800 zine-btn"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {ui.downloadJsonBtn}
+                </button>
+              </div>
+
+              <textarea
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                rows={3}
+                placeholder={ui.importPlaceholder}
+                className="w-full rounded-lg border-2 border-zinc-300 dark:border-zinc-700 bg-transparent p-2 text-[11px] font-mono focus:outline-none focus:border-[#FF5C8D]"
+              />
+
+              <button
+                type="button"
+                disabled={!importText.trim()}
+                onClick={handleDoImport}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs bg-[#FF5C8D] text-zinc-950 zine-btn"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {ui.importBtn}
+              </button>
+
+              {importMsg && (
+                <p className="text-[11px] font-black text-center text-[#FF5C8D]">{importMsg}</p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+/**
+ * 5. 玩法说明弹窗
+ */
+export function HelpModal({ lang, onClose }: { lang: Lang; onClose: () => void }) {
+  const ui = getUI(lang);
+  return (
+    <ModalShell title={ui.helpModalTitle} onClose={onClose}>
+      <div className="space-y-3 text-xs sm:text-sm font-medium leading-relaxed">
+        <p className="font-bold">{ui.helpIntro}</p>
+
+        <div className="space-y-1.5">
+          <p className="font-black text-xs text-zinc-500">{ui.helpDiffHeader}</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {([0, 1, 2, 3] as DifficultyLevel[]).map((lv) => {
+              const t = DIFFICULTY_THEMES[lv];
+              return (
+                <div
+                  key={lv}
+                  className={`px-2.5 py-1.5 rounded-lg border-2 border-zinc-950 font-black text-xs ${t.bgClass} ${t.titleClass}`}
+                >
+                  {t.emoji} {getDifficultyLabel(lv, lang)}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <ul className="text-xs space-y-1.5 text-zinc-600 dark:text-zinc-300 list-disc pl-4">
+          <li>
+            <strong>{ui.helpTip1Title}</strong>
+            {ui.helpTip1Body}
+          </li>
+          <li>
+            <strong>{ui.helpTip2Title}</strong>
+            {ui.helpTip2Body}
+          </li>
+          <li>
+            <strong>{ui.helpTip3Title}</strong>
+            {ui.helpTip3Body}
+          </li>
+        </ul>
+      </div>
+    </ModalShell>
+  );
+}

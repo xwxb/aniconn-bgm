@@ -57,6 +57,18 @@ export function getChinaDateString(now: Date = new Date()): string {
 }
 
 /**
+ * 对 YYYY-MM-DD 日期字符串按天偏移（正数向后，负数向前）
+ */
+export function shiftDateString(dateStr: string, offsetDays: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d) + offsetDays * 86_400_000);
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+/**
  * 计算某个 YYYY-MM-DD 距离起点日期（2026-01-01）的期号（第 #N 期）
  */
 export function getPuzzleNumber(dateStr: string): number {

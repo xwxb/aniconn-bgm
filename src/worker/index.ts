@@ -5,18 +5,31 @@ import {
   GameModeSchema,
   MODE_CATALOG,
   PuzzleResponseSchema,
+  type GameMode,
   type PlayType,
+  type PuzzleResponse,
 } from '../shared/schema';
 import { generatePuzzle } from './engine/generator';
-import { getChinaDateString, getRecentDateList, isValidArchiveDate } from './engine/prng';
+import {
+  getChinaDateString,
+  getRecentDateList,
+  isValidArchiveDate,
+  shiftDateString,
+} from './engine/prng';
 import { BgmClient } from './services/bgm-client';
 
 export interface WorkerBindings {
   ASSETS: Fetcher;
+  PUZZLE_KV?: KVNamespace;
   BGM_USER_AGENT?: string;
   BGM_ACCESS_TOKEN?: string;
   CUSTOM_OVERRIDE_URL?: string;
 }
+
+const PREWARM_MODES: readonly GameMode[] = ['character', 'anime', 'tag-blitz'];
+const KV_PUZZLE_TTL_SECONDS = 35 * 86400; // 35 天：覆盖今日与 30 天往期回溯
+const KV_OVERRIDE_TTL_SECONDS = 3600; // 自定义整活题库 KV 缓 1 小时，方便随时热更新
+const MAX_PREWARM_PER_CRON = 3; // 单次 Cron 最多生成 3 题，严控在免费版 50 子请求上限内
 
 const PuzzleQuerySchema = z.object({
   mode: GameModeSchema.default('anime'),
@@ -30,6 +43,63 @@ const PuzzleQuerySchema = z.object({
 
 const app = new Hono<{ Bindings: WorkerBindings }>();
 
+function buildKvKey(date: string, mode: GameMode): string {
+  return `puzzle:${date}:${mode}`;
+}
+
+function getCacheControlHeader(
+  playType: PlayType,
+  puzzle: Pick<PuzzleResponse, 'isFallback' | 'isCustomOverride'>,
+): string {
+  if (playType === 'endless') return 'no-store';
+  if (puzzle.isCustomOverride) return 'public, max-age=3600';
+  if (puzzle.isFallback) return 'public, max-age=120';
+  return playType === 'archive' ? 'public, max-age=2592000' : 'public, max-age=86400';
+}
+
+function createBgmClient(env: WorkerBindings): BgmClient {
+  return new BgmClient({
+    userAgent:
+      env.BGM_USER_AGENT ||
+      'bangumi-connections/1.0 (https://github.com/xwxb/aniconn-bgm)',
+    accessToken: env.BGM_ACCESS_TOKEN,
+  });
+}
+
+async function readPuzzleFromKv(
+  kv: KVNamespace | undefined,
+  date: string,
+  mode: GameMode,
+): Promise<PuzzleResponse | null> {
+  if (!kv) return null;
+  try {
+    const raw = await kv.get(buildKvKey(date, mode), 'json');
+    if (!raw) return null;
+    const parsed = PuzzleResponseSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.isFallback) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+async function writePuzzleToKv(
+  kv: KVNamespace | undefined,
+  date: string,
+  mode: GameMode,
+  puzzle: PuzzleResponse,
+): Promise<void> {
+  if (!kv || puzzle.isFallback) return;
+  try {
+    const expirationTtl = puzzle.isCustomOverride
+      ? KV_OVERRIDE_TTL_SECONDS
+      : KV_PUZZLE_TTL_SECONDS;
+    await kv.put(buildKvKey(date, mode), JSON.stringify(puzzle), { expirationTtl });
+  } catch {
+    // KV 写入失败不影响主流程响应
+  }
+}
+
 /**
  * 尝试从外部 CUSTOM_OVERRIDE_URL 加载特殊日期的自定义整活题库
  */
@@ -37,7 +107,7 @@ async function tryFetchCustomOverride(
   overrideUrl: string | undefined,
   date: string,
   mode: string,
-): Promise<z.infer<typeof PuzzleResponseSchema> | null> {
+): Promise<PuzzleResponse | null> {
   if (!overrideUrl || !overrideUrl.startsWith('http')) return null;
   try {
     const controller = new AbortController();
@@ -66,6 +136,7 @@ app.get('/api/health', (c) => {
     ok: true,
     today: getChinaDateString(),
     hasToken: Boolean(c.env.BGM_ACCESS_TOKEN),
+    hasKv: Boolean(c.env.PUZZLE_KV),
     timestamp: new Date().toISOString(),
   });
 });
@@ -119,8 +190,9 @@ app.get('/api/puzzle', async (c) => {
     ? `${mode}-endless-${customSeed || crypto.randomUUID().slice(0, 8)}`
     : `${mode}-${targetDate}`;
 
-  // 边缘缓存（仅针对每日一题与往期回溯；无限练习不缓存）
-  const cacheStorage = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }) : null;
+  // 一级缓存：Cloudflare 边缘缓存（仅针对每日一题与往期回溯；无限练习不缓存）
+  const cacheStorage =
+    typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }) : null;
   const edgeCache = cacheStorage?.default;
   const cacheKeyUrl = new URL(c.req.url);
   cacheKeyUrl.search = `?mode=${mode}&date=${targetDate}`;
@@ -133,25 +205,40 @@ app.get('/api/puzzle', async (c) => {
     }
   }
 
-  // 检查是否存在自定义节假日整活题库覆盖
-  if (!isEndless) {
-    const override = await tryFetchCustomOverride(c.env.CUSTOM_OVERRIDE_URL, targetDate, mode);
-    if (override) {
-      const resp = c.json(override, 200, {
-        'Cache-Control': 'public, max-age=3600',
-        'X-BGM-Puzzle-Source': 'custom-override',
+  // 二级缓存：Cloudflare KV 全局持久化缓存（跨机房共享，且在 workers.dev 上同样生效）
+  if (!isEndless && c.env.PUZZLE_KV) {
+    const kvCached = await readPuzzleFromKv(c.env.PUZZLE_KV, targetDate, mode);
+    if (kvCached) {
+      const normalized: PuzzleResponse =
+        kvCached.playType === playType
+          ? kvCached
+          : { ...kvCached, playType, id: `${kvCached.mode}:${playType}:${kvCached.seed}` };
+      const resp = c.json(normalized, 200, {
+        'Cache-Control': getCacheControlHeader(playType, normalized),
+        'X-BGM-Puzzle-Source': normalized.isCustomOverride ? 'kv-custom-override' : 'kv-cache',
       });
       if (edgeCache) c.executionCtx.waitUntil(edgeCache.put(cacheKey, resp.clone()));
       return resp;
     }
   }
 
-  const bgmClient = new BgmClient({
-    userAgent:
-      c.env.BGM_USER_AGENT ||
-      'bangumi-connections/1.0 (https://github.com/yourname/bangumi-connections)',
-    accessToken: c.env.BGM_ACCESS_TOKEN,
-  });
+  // 检查是否存在自定义节假日整活题库覆盖
+  if (!isEndless) {
+    const override = await tryFetchCustomOverride(c.env.CUSTOM_OVERRIDE_URL, targetDate, mode);
+    if (override) {
+      const resp = c.json(override, 200, {
+        'Cache-Control': getCacheControlHeader(playType, override),
+        'X-BGM-Puzzle-Source': 'custom-override',
+      });
+      if (c.env.PUZZLE_KV) {
+        c.executionCtx.waitUntil(writePuzzleToKv(c.env.PUZZLE_KV, targetDate, mode, override));
+      }
+      if (edgeCache) c.executionCtx.waitUntil(edgeCache.put(cacheKey, resp.clone()));
+      return resp;
+    }
+  }
+
+  const bgmClient = createBgmClient(c.env);
 
   const puzzle = await generatePuzzle({
     date: targetDate,
@@ -161,22 +248,18 @@ app.get('/api/puzzle', async (c) => {
     bgmClient,
   });
 
-  // 兜底题只短缓存 2 分钟，正常每日题缓存 24 小时，往期题缓存 30 天
-  const cacheControl = isEndless
-    ? 'no-store'
-    : puzzle.isFallback
-      ? 'public, max-age=120'
-      : playType === 'archive'
-        ? 'public, max-age=2592000'
-        : 'public, max-age=86400';
-
   const response = c.json(puzzle, 200, {
-    'Cache-Control': cacheControl,
+    'Cache-Control': getCacheControlHeader(playType, puzzle),
     'X-BGM-Puzzle-Source': puzzle.isFallback ? 'fallback' : 'live-bangumi',
   });
 
-  if (!isEndless && edgeCache) {
-    c.executionCtx.waitUntil(edgeCache.put(cacheKey, response.clone()));
+  if (!isEndless) {
+    if (c.env.PUZZLE_KV && !puzzle.isFallback) {
+      c.executionCtx.waitUntil(writePuzzleToKv(c.env.PUZZLE_KV, targetDate, mode, puzzle));
+    }
+    if (edgeCache) {
+      c.executionCtx.waitUntil(edgeCache.put(cacheKey, response.clone()));
+    }
   }
 
   return response;
@@ -190,4 +273,68 @@ app.all('*', async (c) => {
   return c.text('Not Found', 404);
 });
 
-export default app;
+/**
+ * Cron Trigger 定时预热：提前算好今日（若缺失）与明日的三模式题目并写入 KV
+ * 建议在 Cloudflare Workers 后台配置 Cron：50 15 * * *（北京时间 23:50）
+ */
+async function prewarmDailyPuzzles(env: WorkerBindings): Promise<void> {
+  if (!env.PUZZLE_KV) {
+    console.warn('[cron] PUZZLE_KV is not bound; skipping puzzle prewarm.');
+    return;
+  }
+
+  const today = getChinaDateString();
+  const tomorrow = shiftDateString(today, 1);
+  const bgmClient = createBgmClient(env);
+
+  const targets: Array<{ date: string; mode: GameMode }> = [];
+  for (const date of [today, tomorrow]) {
+    for (const mode of PREWARM_MODES) {
+      targets.push({ date, mode });
+    }
+  }
+
+  let generatedCount = 0;
+
+  for (const { date, mode } of targets) {
+    if (generatedCount >= MAX_PREWARM_PER_CRON) break;
+
+    const existing = await readPuzzleFromKv(env.PUZZLE_KV, date, mode);
+    if (existing) continue;
+
+    try {
+      const override = await tryFetchCustomOverride(env.CUSTOM_OVERRIDE_URL, date, mode);
+      if (override) {
+        await writePuzzleToKv(env.PUZZLE_KV, date, mode, override);
+        continue;
+      }
+
+      const puzzle = await generatePuzzle({
+        date,
+        mode,
+        playType: 'daily',
+        seed: `${mode}-${date}`,
+        bgmClient,
+      });
+
+      generatedCount += 1;
+      if (!puzzle.isFallback) {
+        await writePuzzleToKv(env.PUZZLE_KV, date, mode, puzzle);
+        console.log(`[cron] prewarmed ${date}:${mode}`);
+      } else {
+        console.warn(`[cron] fallback returned for ${date}:${mode}, skipped KV write`);
+      }
+    } catch (err) {
+      console.error(`[cron] failed to prewarm ${date}:${mode}`, err);
+    }
+  }
+}
+
+const scheduled: ExportedHandlerScheduledHandler<WorkerBindings> = (_controller, env, ctx) => {
+  ctx.waitUntil(prewarmDailyPuzzles(env));
+};
+
+export default {
+  fetch: app.fetch,
+  scheduled,
+} satisfies ExportedHandler<WorkerBindings>;

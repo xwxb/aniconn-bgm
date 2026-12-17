@@ -8,6 +8,7 @@ import {
   type TileItem,
 } from '../shared/schema';
 import { Board } from './components/Board';
+import { ConfettiBurst } from './components/ConfettiBurst';
 import { Header } from './components/Header';
 import {
   AchievementsModal,
@@ -20,6 +21,7 @@ import {
 } from './components/Modals';
 import { useGameState } from './hooks/useGameState';
 import { detectInitialLang, getModeText, getUI, persistLang, type Lang } from './utils/i18n';
+import { persistSoundEnabled, readSoundEnabled } from './utils/sound';
 
 interface MetaResponse {
   today: string;
@@ -27,6 +29,23 @@ interface MetaResponse {
 }
 
 const LAST_MODE_STORAGE_KEY = 'bgm_conn_last_mode_v1';
+const TUTORIAL_SEEN_STORAGE_KEY = 'bgm_conn_seen_tutorial_v1';
+
+function hasSeenTutorial(): boolean {
+  try {
+    return localStorage.getItem(TUTORIAL_SEEN_STORAGE_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markTutorialSeen(): void {
+  try {
+    localStorage.setItem(TUTORIAL_SEEN_STORAGE_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
 
 function readInitialModeState(): { mode: GameMode; isFirstVisit: boolean } {
   try {
@@ -92,6 +111,7 @@ export function App() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readSoundEnabled());
   const [visualTheme, setVisualTheme] = useState<'zine' | 'clean'>(() => {
     try {
       return localStorage.getItem('bgm_conn_visual_theme_v1') === 'clean' ? 'clean' : 'zine';
@@ -116,7 +136,7 @@ export function App() {
   });
   const [previewTile, setPreviewTile] = useState<TileItem | null>(null);
   const [openArchive, setOpenArchive] = useState<boolean>(false);
-  const [openHelp, setOpenHelp] = useState<boolean>(false);
+  const [openHelp, setOpenHelp] = useState<boolean>(() => !hasSeenTutorial());
   const [openResult, setOpenResult] = useState<boolean>(false);
   const [openStats, setOpenStats] = useState<boolean>(false);
   const [openAchievements, setOpenAchievements] = useState<boolean>(false);
@@ -207,11 +227,48 @@ export function App() {
   }, [fetchPuzzle]);
 
   useEffect(() => {
+    persistSoundEnabled(soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => {
     if (game.status === 'won' || game.status === 'lost') {
-      const timer = window.setTimeout(() => setOpenResult(true), 650);
+      const timer = window.setTimeout(() => setOpenResult(true), 780);
       return () => window.clearTimeout(timer);
     }
   }, [game.status]);
+
+  const hasOpenModal =
+    Boolean(previewTile) ||
+    openArchive ||
+    openHelp ||
+    openResult ||
+    openStats ||
+    openAchievements ||
+    openSettings;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (hasOpenModal || game.status !== 'playing') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key === 'Escape' && game.selectedIds.length > 0) {
+        e.preventDefault();
+        game.deselectAll();
+      } else if (
+        e.key === 'Enter' &&
+        game.selectedIds.length === 4 &&
+        tag !== 'BUTTON' &&
+        target?.getAttribute('role') !== 'button'
+      ) {
+        e.preventDefault();
+        game.submitGuess();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hasOpenModal, game.status, game.selectedIds.length, game.deselectAll, game.submitGuess]);
 
   const handleChangeMode = (nextMode: GameMode) => {
     if (nextMode === 'tag-blitz' && !game.tagBlitzUnlocked) return;
@@ -264,6 +321,8 @@ export function App() {
         tagBlitzUnlocked={game.tagBlitzUnlocked}
         endlessUnlocked={game.endlessUnlocked}
         visualTheme={visualTheme}
+        soundEnabled={soundEnabled}
+        onToggleSound={() => setSoundEnabled((v) => !v)}
         onToggleTheme={() => setVisualTheme((t) => (t === 'zine' ? 'clean' : 'zine'))}
         onChangeMode={handleChangeMode}
         onSelectDaily={handleSelectDaily}
@@ -366,12 +425,23 @@ export function App() {
 
       <main className="flex-1 w-full">
         {loading ? (
-          <div className="max-w-3xl mx-auto px-4 py-20 flex flex-col items-center justify-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#FF5C8D] text-zinc-950 zine-box flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin" />
+          <section className="w-full max-w-3xl mx-auto px-3 sm:px-4 pb-8">
+            <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
+              {Array.from({ length: 16 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  style={{ animationDelay: `${(idx % 4) * 70}ms` }}
+                  className={`rounded-xl bg-zinc-200/80 dark:bg-zinc-800/80 border-2 border-zinc-950/15 animate-pulse ${
+                    mode === 'character' ? 'aspect-[3/4]' : 'aspect-[4/3.1]'
+                  }`}
+                />
+              ))}
             </div>
-            <p className="text-sm font-black tracking-wide">{ui.loadingText}</p>
-          </div>
+            <div className="mt-5 flex items-center justify-center gap-2 text-xs font-black text-zinc-500">
+              <Loader2 className="w-4 h-4 animate-spin text-[#FF5C8D]" />
+              <span>{ui.loadingText}</span>
+            </div>
+          </section>
         ) : error || !puzzle ? (
           <div className="max-w-md mx-auto px-4 py-16 text-center">
             <div className="p-6 rounded-2xl bg-white dark:bg-zinc-900 zine-box">
@@ -401,6 +471,11 @@ export function App() {
             status={game.status}
             shakingIds={game.shakingIds}
             jumpingIds={game.jumpingIds}
+            rejectedId={game.rejectedId}
+            rejectTick={game.rejectTick}
+            maxBumpTick={game.maxBumpTick}
+            shuffling={game.shuffling}
+            lostHeartIndex={game.lostHeartIndex}
             showCharName={showCharName}
             showCharSource={showCharSource}
             onToggleSelect={game.toggleSelect}
@@ -492,6 +567,10 @@ export function App() {
           onRevealAll={game.revealAll}
           onExportSave={game.exportSaveData}
           onImportSave={game.importSaveData}
+          onOpenHelp={() => {
+            setOpenSettings(false);
+            setOpenHelp(true);
+          }}
           onClose={() => setOpenSettings(false)}
         />
       )}
@@ -515,7 +594,16 @@ export function App() {
         />
       )}
 
-      {openHelp && <HelpModal lang={lang} onClose={() => setOpenHelp(false)} />}
+      {openHelp && (
+        <HelpModal
+          lang={lang}
+          onClose={() => {
+            markTutorialSeen();
+            setOpenHelp(false);
+          }}
+        />
+      )}
+      <ConfettiBurst trigger={game.winConfettiTick} />
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
 } from '../utils/achievements';
 import { FlavorToast, formatIssueLabel } from '../utils/flavor-copy';
 import { getGroupDisplay, getModeText, getUI, type Lang } from '../utils/i18n';
+import { gameSfx } from '../utils/sound';
 
 export type GameStatus = 'playing' | 'won' | 'lost';
 
@@ -201,6 +202,12 @@ export function useGameState(
   const [status, setStatus] = useState<GameStatus>('playing');
   const [shakingIds, setShakingIds] = useState<number[]>([]);
   const [jumpingIds, setJumpingIds] = useState<number[]>([]);
+  const [rejectedId, setRejectedId] = useState<number | null>(null);
+  const [rejectTick, setRejectTick] = useState<number>(0);
+  const [maxBumpTick, setMaxBumpTick] = useState<number>(0);
+  const [shuffling, setShuffling] = useState<boolean>(false);
+  const [winConfettiTick, setWinConfettiTick] = useState<number>(0);
+  const [lostHeartIndex, setLostHeartIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [stats, setStats] = useState<PlayerStats>(() => readPlayerStats());
   const [historyMap, setHistoryMap] = useState<Record<string, PuzzleHistoryRecord>>(() =>
@@ -215,6 +222,10 @@ export function useGameState(
   const roundShufflesRef = useRef<number>(0);
   const [achievementToast, setAchievementToast] = useState<string | null>(null);
   const achTimerRef = useRef<number | null>(null);
+  const rejectTimerRef = useRef<number | null>(null);
+  const lastMaxToastAtRef = useRef<number>(0);
+  const shuffleTimerRef = useRef<number | null>(null);
+  const heartTimerRef = useRef<number | null>(null);
 
   const tagBlitzUnlocked =
     stats.playedDays.length >= TAG_BLITZ_UNLOCK_DAYS ||
@@ -396,6 +407,9 @@ export function useGameState(
     setSelectedIds([]);
     setShakingIds([]);
     setJumpingIds([]);
+    setRejectedId(null);
+    setShuffling(false);
+    setLostHeartIndex(null);
   }, [puzzle]);
 
   useEffect(() => {
@@ -500,23 +514,50 @@ export function useGameState(
   const toggleSelect = useCallback(
     (tileId: number) => {
       if (status !== 'playing') return;
-      setSelectedIds((prev) => {
-        if (prev.includes(tileId)) {
-          return prev.filter((id) => id !== tileId);
+      if (selectedIds.includes(tileId)) {
+        gameSfx.deselect();
+        setSelectedIds((prev) => prev.filter((id) => id !== tileId));
+        return;
+      }
+      if (selectedIds.length >= 4) {
+        gameSfx.rejectMax();
+        setRejectedId(tileId);
+        setRejectTick((t) => t + 1);
+        setMaxBumpTick((t) => t + 1);
+        if (rejectTimerRef.current) window.clearTimeout(rejectTimerRef.current);
+        rejectTimerRef.current = window.setTimeout(() => {
+          setRejectedId(null);
+        }, 380);
+        const now = Date.now();
+        if (now - lastMaxToastAtRef.current > 1500) {
+          lastMaxToastAtRef.current = now;
+          showToast(ui.maxSelectedToast, 'warning');
         }
-        if (prev.length >= 4) return prev;
-        return [...prev, tileId];
-      });
+        return;
+      }
+      const nextLen = selectedIds.length + 1;
+      gameSfx.select(nextLen);
+      setSelectedIds((prev) => [...prev, tileId]);
+      if (nextLen === 4) {
+        setMaxBumpTick((t) => t + 1);
+      }
     },
-    [status],
+    [status, selectedIds, showToast, ui.maxSelectedToast],
   );
 
   const deselectAll = useCallback(() => {
+    if (selectedIds.length > 0) {
+      gameSfx.deselect();
+    }
     setSelectedIds([]);
-  }, []);
+  }, [selectedIds.length]);
 
   const shuffleTiles = useCallback(() => {
     roundShufflesRef.current += 1;
+    gameSfx.shuffle();
+    setShuffling(true);
+    if (shuffleTimerRef.current) window.clearTimeout(shuffleTimerRef.current);
+    shuffleTimerRef.current = window.setTimeout(() => setShuffling(false), 260);
     setTiles((prev) => {
       const next = [...prev];
       for (let i = next.length - 1; i > 0; i--) {
@@ -549,6 +590,7 @@ export function useGameState(
     setHintsLeft((h) => Math.max(0, h - 1));
     setHintedIds((prev) => Array.from(new Set([...prev, ...pairIds])));
     setSelectedIds(pairIds);
+    gameSfx.hint();
     setJumpingIds(pairIds);
     window.setTimeout(() => setJumpingIds([]), 420);
     showToast(FlavorToast.hintApplied(lang), 'info');
@@ -586,8 +628,16 @@ export function useGameState(
     const matchedEntry = Array.from(counts.entries()).find(([, count]) => count === 4);
     if (matchedEntry) {
       const [matchedLevel] = matchedEntry;
-      setJumpingIds(selectedIds);
+      const orderedJumpIds = tiles
+        .filter((t) => selectedIds.includes(t.id))
+        .map((t) => t.id);
+      setJumpingIds(orderedJumpIds);
       const nextSolved = [...solvedLevels, matchedLevel];
+      if (nextSolved.length === 4) {
+        gameSfx.win();
+      } else {
+        gameSfx.solveGroup();
+      }
 
       window.setTimeout(() => {
         setJumpingIds([]);
@@ -603,6 +653,7 @@ export function useGameState(
         consecutiveOneAwayRef.current = 0;
         if (nextSolved.length === 4) {
           setStatus('won');
+          setWinConfettiTick((t) => t + 1);
           recordOutcome('won', {
             solvedLevels: nextSolved,
             mistakesLeft,
@@ -628,13 +679,16 @@ export function useGameState(
             guessHistory: nextHistory,
           });
         }
-      }, 320);
+      }, 480);
       return;
     }
 
     setTriedSignatures((prev) => [...prev, signature]);
     const nextMistakes = Math.max(0, mistakesLeft - 1);
     setMistakesLeft(nextMistakes);
+    setLostHeartIndex(nextMistakes);
+    if (heartTimerRef.current) window.clearTimeout(heartTimerRef.current);
+    heartTimerRef.current = window.setTimeout(() => setLostHeartIndex(null), 500);
     setShakingIds(selectedIds);
     window.setTimeout(() => setShakingIds([]), 480);
 
@@ -647,6 +701,12 @@ export function useGameState(
       consecutiveOneAwayRef.current += 1;
     } else {
       consecutiveOneAwayRef.current = 0;
+    }
+
+    if (isOneAway && nextMistakes > 0) {
+      gameSfx.oneAway();
+    } else {
+      gameSfx.miss();
     }
 
     if (nextMistakes === 0) {
@@ -873,6 +933,12 @@ export function useGameState(
     status,
     shakingIds,
     jumpingIds,
+    rejectedId,
+    rejectTick,
+    maxBumpTick,
+    shuffling,
+    winConfettiTick,
+    lostHeartIndex,
     toast,
     achievementToast,
     stats,

@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Eye,
   Globe,
+  HelpCircle,
   Infinity as InfinityIcon,
   Palette,
   RotateCcw,
@@ -664,6 +665,7 @@ export function SettingsModal({
   onRevealAll,
   onExportSave,
   onImportSave,
+  onOpenHelp,
   onClose,
 }: {
   lang: Lang;
@@ -681,6 +683,7 @@ export function SettingsModal({
   onRevealAll: () => void;
   onExportSave: () => string;
   onImportSave: (raw: string) => { ok: boolean; message: string };
+  onOpenHelp: () => void;
   onClose: () => void;
 }) {
   const ui = getUI(lang);
@@ -799,6 +802,18 @@ export function SettingsModal({
               className="w-4 h-4 accent-[#FF5C8D] cursor-pointer"
             />
           </label>
+
+          <button
+            type="button"
+            onClick={onOpenHelp}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black hover:bg-zinc-50 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <HelpCircle className="w-4 h-4 text-[#FF5C8D]" />
+              {ui.openTutorialBtn}
+            </span>
+            <ChevronRight className="w-4 h-4 text-zinc-400" />
+          </button>
         </div>
 
         {/* 当前对局操作 */}
@@ -942,6 +957,29 @@ export function HelpModal({ lang, onClose }: { lang: Lang; onClose: () => void }
             {ui.helpTip3Body}
           </li>
         </ul>
+
+        <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] font-bold text-zinc-500">
+          <span>
+            {ui.inspirationPrefix}{' '}
+            <a
+              href="https://www.aniconnections.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 text-zinc-800 dark:text-zinc-200 underline decoration-2 decoration-[#FF5C8D] hover:text-[#FF5C8D]"
+            >
+              aniconnections.com
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-2.5 rounded-xl text-xs sm:text-sm bg-[#FF5C8D] text-zinc-950 zine-btn"
+        >
+          {ui.startPlayingBtn}
+        </button>
       </div>
     </ModalShell>
   );

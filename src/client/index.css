@@ -99,14 +99,31 @@
   /* ---- 16 宫格卡片（默认：漫画涂鸦风） ---- */
   .tile-card {
     @apply rounded-xl border-2 border-zinc-950 bg-zinc-900
-      shadow-[3px_3px_0px_#18181B] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#18181B];
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 160ms ease;
+      shadow-[3px_3px_0px_#18181B] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#18181B]
+      active:scale-[0.96];
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      opacity 180ms ease,
+      filter 180ms ease;
   }
 
   .tile-card-selected {
-    @apply ring-4 ring-[#FF5C8D] -translate-y-1 shadow-[5px_5px_0px_#FF5C8D] scale-[1.015] z-10;
+    @apply ring-4 ring-[#FF5C8D] border-[#FF5C8D] -translate-y-1 shadow-[5px_5px_0px_#FF5C8D] scale-[1.015] z-10;
+  }
+
+  .tile-card-dimmed {
+    @apply opacity-75 saturate-[0.78] scale-[0.985] hover:opacity-100 hover:saturate-100 hover:scale-100;
+  }
+
+  .submit-ready {
+    box-shadow:
+      3px 3px 0px #18181b,
+      0 0 0 3px rgba(255, 92, 141, 0.32);
+  }
+
+  .tile-card-rejected {
+    @apply ring-4 ring-rose-500 border-rose-500 shadow-[4px_4px_0px_#F43F5E] z-20;
   }
 
   .tile-card-hinted {
@@ -115,10 +132,12 @@
 
   .tile-caption {
     @apply border-t-2 border-zinc-950 bg-zinc-950/90 backdrop-blur-[2px];
+    transition: background-color 180ms ease, border-color 180ms ease;
   }
 
   .tile-caption-selected {
-    @apply border-t-2 border-zinc-950 bg-zinc-950;
+    @apply border-t-2 border-[#FF5C8D] bg-zinc-950;
+    transition: background-color 180ms ease, border-color 180ms ease;
   }
 
   /* ---- 四色难度横幅（默认：漫画涂鸦风高饱和撞色） ---- */
@@ -334,6 +353,12 @@ html[data-theme='clean'] .action-submit:hover {
   background-color: #c83e6b !important;
 }
 
+html[data-theme='clean'] .submit-ready {
+  box-shadow:
+    0 1px 0 rgba(31, 31, 31, 0.06),
+    0 0 0 3px rgba(224, 83, 128, 0.25) !important;
+}
+
 /* 16 宫格卡片：经典动画目录卡质感（6px 利落圆角 + 1px 细框 + 无重影） */
 html[data-theme='clean'] .tile-card {
   border-radius: 6px !important;
@@ -349,8 +374,16 @@ html[data-theme='clean'] .tile-card:hover {
 html[data-theme='clean'] .tile-card-selected {
   border-color: #e05380 !important;
   box-shadow:
-    0 0 0 2px #e05380,
-    0 4px 10px rgba(224, 83, 128, 0.22) !important;
+    0 0 0 2.5px #e05380,
+    0 6px 14px rgba(224, 83, 128, 0.28) !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+html[data-theme='clean'] .tile-card-rejected {
+  border-color: #e11d48 !important;
+  box-shadow:
+    0 0 0 2.5px #e11d48,
+    0 4px 12px rgba(225, 29, 72, 0.28) !important;
   --tw-ring-shadow: 0 0 #0000 !important;
 }
 

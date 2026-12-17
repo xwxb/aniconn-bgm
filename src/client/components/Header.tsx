@@ -7,6 +7,8 @@ import {
   RefreshCw,
   Settings,
   Trophy,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   MODE_CATALOG,
@@ -29,6 +31,8 @@ interface HeaderProps {
   tagBlitzUnlocked: boolean;
   endlessUnlocked: boolean;
   visualTheme: 'zine' | 'clean';
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   onToggleTheme: () => void;
   onChangeMode: (mode: GameMode) => void;
   onSelectDaily: () => void;
@@ -54,6 +58,8 @@ export function Header({
   tagBlitzUnlocked,
   endlessUnlocked,
   visualTheme,
+  soundEnabled,
+  onToggleSound,
   onToggleTheme,
   onChangeMode,
   onSelectDaily,
@@ -171,6 +177,25 @@ export function Header({
             className="p-2 rounded-lg bg-white zine-btn"
           >
             <Trophy className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleSound}
+            title={
+              lang === 'en'
+                ? soundEnabled
+                  ? 'Mute sound'
+                  : 'Unmute sound'
+                : soundEnabled
+                  ? '关闭音效'
+                  : '开启音效'
+            }
+            aria-pressed={soundEnabled}
+            className={`p-2 rounded-lg zine-btn ${
+              soundEnabled ? 'bg-white text-zinc-900' : 'bg-white text-zinc-400'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
           <button
             type="button"

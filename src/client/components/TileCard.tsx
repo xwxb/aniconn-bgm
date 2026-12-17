@@ -8,11 +8,17 @@ interface TileCardProps {
   tile: TileItem;
   mode: GameMode;
   selected: boolean;
+  selectionFull: boolean;
+  rejected: boolean;
+  rejectTick: number;
   hinted: boolean;
   hintBadgeText?: string;
   hintColorHex?: string;
   shaking: boolean;
   jumping: boolean;
+  jumpDelayMs?: number;
+  shuffling?: boolean;
+  shuffleDelayMs?: number;
   showName: boolean;
   showSubText: boolean;
   onToggle: (id: number) => void;
@@ -32,11 +38,17 @@ export function TileCard({
   tile,
   mode,
   selected,
+  selectionFull,
+  rejected,
+  rejectTick,
   hinted,
   hintBadgeText,
   hintColorHex,
   shaking,
   jumping,
+  jumpDelayMs = 0,
+  shuffling = false,
+  shuffleDelayMs = 0,
   showName,
   showSubText,
   onToggle,
@@ -76,6 +88,24 @@ export function TileCard({
     onToggle(tile.id);
   };
 
+  const animClass = jumping
+    ? 'animate-tile-jump'
+    : shaking
+      ? 'animate-shake'
+      : rejected
+        ? 'animate-reject-nudge'
+        : shuffling
+          ? 'animate-shuffle-pop'
+          : selected
+            ? 'animate-tile-select'
+            : '';
+
+  const animStyle = jumping
+    ? { animationDelay: `${jumpDelayMs}ms` }
+    : shuffling
+      ? { animationDelay: `${shuffleDelayMs}ms` }
+      : undefined;
+
   return (
     <div
       role="button"
@@ -92,17 +122,20 @@ export function TileCard({
           onToggle(tile.id);
         }
       }}
-      className={`group relative overflow-hidden select-none cursor-pointer transition-all duration-150 tile-card
+      style={animStyle}
+      className={`group relative overflow-hidden select-none cursor-pointer tile-card
         ${isPortrait ? 'aspect-[3/4]' : 'aspect-[4/3.1]'}
         ${
-          selected
-            ? 'tile-card-selected'
-            : hinted
-              ? 'tile-card-hinted'
-              : ''
+          rejected
+            ? 'tile-card-rejected'
+            : selected
+              ? 'tile-card-selected'
+              : hinted
+                ? 'tile-card-hinted'
+                : ''
         }
-        ${shaking ? 'animate-shake' : ''}
-        ${jumping ? 'animate-tile-jump' : ''}
+        ${selectionFull && !selected && !rejected ? 'tile-card-dimmed' : ''}
+        ${animClass}
       `}
     >
       {tile.imageUrl && !imgError ? (
@@ -112,20 +145,44 @@ export function TileCard({
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setImgError(true)}
-          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-            isPortrait ? 'object-[50%_6%]' : 'object-center'
-          }`}
+          className={`w-full h-full object-cover transition-transform duration-300 ease-out ${
+            selected ? 'scale-[1.06]' : 'group-hover:scale-105'
+          } ${isPortrait ? 'object-[50%_6%]' : 'object-center'}`}
         />
       ) : (
         <div
-          className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center`}
+          className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center transition-transform duration-300 ${
+            selected ? 'scale-[1.05]' : 'group-hover:scale-105'
+          }`}
         >
           <span className="text-4xl font-black text-zinc-950/75 select-none">{initialChar}</span>
         </div>
       )}
 
+      {/* 选中时的柔光着色与斜向扫光，让高饱和封面也能一眼识别选中态 */}
+      {selected && (
+        <>
+          <div className="absolute inset-0 bg-[#FF5C8D]/18 pointer-events-none transition-opacity duration-200" />
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/55 to-transparent animate-tile-sheen" />
+          </div>
+        </>
+      )}
+
+      {/* 选满 4 张再点第 5 张时的强视觉拒绝闪烁 */}
+      {rejected && (
+        <div
+          key={rejectTick}
+          className="absolute inset-0 bg-rose-500/25 pointer-events-none flex items-center justify-center"
+        >
+          <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black border-2 border-zinc-950 shadow animate-badge-pop">
+            4/4
+          </span>
+        </div>
+      )}
+
       {selected ? (
-        <div className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#FF5C8D] dark:bg-[#FFD600] text-zinc-950 border-2 border-zinc-950 flex items-center justify-center shadow">
+        <div className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[#FF5C8D] text-zinc-950 border-2 border-zinc-950 flex items-center justify-center shadow-md animate-badge-pop">
           <Check className="w-3.5 h-3.5 stroke-[3.5]" />
         </div>
       ) : hinted ? (

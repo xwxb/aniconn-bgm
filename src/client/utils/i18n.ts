@@ -195,6 +195,9 @@ export interface UIText {
   helpTip2Body: string;
   helpTip3Title: string;
   helpTip3Body: string;
+  openTutorialBtn: string;
+  startPlayingBtn: string;
+  inspirationPrefix: string;
   posterIncludeAnswers: string;
   posterAlt: string;
   posterRendering: string;
@@ -215,6 +218,7 @@ export interface UIText {
   posterTagDodge: string;
   posterTagMiss: string;
   noHintsLeftToast: string;
+  maxSelectedToast: string;
   allGroupsHintedToast: string;
   allSolvedToast: string;
   gameOverToast: string;
@@ -330,6 +334,7 @@ const ZH_UI: UIText = {
   posterTagDodge: '避雷针',
   posterTagMiss: '未中',
   noHintsLeftToast: '本局 4 次提示已全部用完，靠你的二次元直觉冲吧！',
+  maxSelectedToast: '已选满 4 张，请先取消一张或直接提交',
   allGroupsHintedToast: '当前剩余未解组均已给出提示！',
   allSolvedToast: '全组破译完成！',
   gameOverToast: '本局结束，来看看全部暗线揭晓！',
@@ -446,6 +451,7 @@ const EN_UI: UIText = {
   posterTagDodge: 'DODGE',
   posterTagMiss: 'MISS',
   noHintsLeftToast: 'All 4 hints used—trust your anime instincts!',
+  maxSelectedToast: '4 already selected — deselect one or submit',
   allGroupsHintedToast: 'All remaining unsolved groups already have hints!',
   allSolvedToast: 'All 4 groups cracked!',
   gameOverToast: 'Out of hearts—let’s see the full reveal!',

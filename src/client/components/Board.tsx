@@ -40,6 +40,11 @@ interface BoardProps {
   status: GameStatus;
   shakingIds: number[];
   jumpingIds: number[];
+  rejectedId: number | null;
+  rejectTick: number;
+  maxBumpTick: number;
+  shuffling: boolean;
+  lostHeartIndex: number | null;
   showCharName: boolean;
   showCharSource: boolean;
   onToggleSelect: (id: number) => void;
@@ -64,6 +69,11 @@ export function Board({
   status,
   shakingIds,
   jumpingIds,
+  rejectedId,
+  rejectTick,
+  maxBumpTick,
+  shuffling,
+  lostHeartIndex,
   showCharName,
   showCharSource,
   onToggleSelect,
@@ -121,8 +131,11 @@ export function Board({
             return (
               <div
                 key={group.level}
-                className={`rounded-2xl p-3 sm:p-4 zine-box animate-pop-in ${theme.bgClass}`}
+                className={`relative overflow-hidden rounded-2xl p-3 sm:p-4 zine-box animate-pop-in ${theme.bgClass}`}
               >
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                  <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-white/45 to-transparent animate-tile-sheen" />
+                </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className={`text-[11px] font-black px-2 py-0.5 rounded-md border border-zinc-950 dark:border-transparent ${theme.badgeClass}`}
@@ -193,7 +206,7 @@ export function Board({
       {/* 剩余未解开的 4x4 卡片网格 */}
       {tiles.length > 0 && (
         <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
-          {tiles.map((tile) => {
+          {tiles.map((tile, tileIdx) => {
             const isHinted = hintedIds.includes(tile.id);
             const hintOrderIdx = isHinted ? hintedGroupOrder.indexOf(tile.groupIndex) : -1;
             const hintBadgeText =
@@ -204,6 +217,7 @@ export function Board({
               isHinted && multiHintActive && hintOrderIdx >= 0
                 ? HINT_BADGE_COLORS[hintOrderIdx % HINT_BADGE_COLORS.length]
                 : undefined;
+            const jumpIdx = jumpingIds.indexOf(tile.id);
             return (
               <TileCard
                 key={tile.id}
@@ -211,11 +225,17 @@ export function Board({
                 tile={tile}
                 mode={puzzle.mode}
                 selected={selectedIds.includes(tile.id)}
+                selectionFull={selectedIds.length === 4}
+                rejected={rejectedId === tile.id}
+                rejectTick={rejectTick}
                 hinted={isHinted}
                 hintBadgeText={hintBadgeText}
                 hintColorHex={hintColorHex}
                 shaking={shakingIds.includes(tile.id)}
-                jumping={jumpingIds.includes(tile.id)}
+                jumping={jumpIdx >= 0}
+                jumpDelayMs={jumpIdx >= 0 ? jumpIdx * 65 : 0}
+                shuffling={shuffling}
+                shuffleDelayMs={(tileIdx % 4) * 28}
                 showName={showName}
                 showSubText={showSubText}
                 onToggle={onToggleSelect}
@@ -230,25 +250,53 @@ export function Board({
       <div className="mt-4 flex flex-col items-center gap-3">
         {status === 'playing' ? (
           <>
-            <div className="flex items-center gap-2 bg-white dark:bg-zinc-900 px-4 py-1.5 rounded-full zine-box-sm">
+            <div className="flex items-center gap-2.5 bg-white dark:bg-zinc-900 px-4 py-1.5 rounded-full zine-box-sm">
               <div className="flex items-center gap-1.5">
                 {Array.from({ length: MAX_MISTAKES }).map((_, idx) => {
                   const alive = idx < mistakesLeft;
+                  const justLost = lostHeartIndex === idx;
                   return (
                     <Heart
                       key={idx}
                       className={`w-4 h-4 transition-all duration-300 ${
-                        alive
-                          ? 'fill-[#FF5C8D] text-zinc-950 dark:text-[#FF5C8D] scale-100'
-                          : 'fill-zinc-200 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600 scale-75'
+                        justLost
+                          ? 'fill-rose-500 text-rose-600 animate-heart-break'
+                          : alive
+                            ? 'fill-[#FF5C8D] text-zinc-950 dark:text-[#FF5C8D] scale-100'
+                            : 'fill-zinc-200 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600 scale-75'
                       }`}
                     />
                   );
                 })}
               </div>
-              <span className="text-xs font-black text-zinc-500 ml-1">
-                {ui.selectedCount(selectedIds.length)}
-              </span>
+              <span className="w-px h-3.5 bg-zinc-300 dark:bg-zinc-700" aria-hidden="true" />
+              <div
+                key={`slots-${maxBumpTick}`}
+                className={`flex items-center gap-1.5 ${maxBumpTick > 0 ? 'animate-ready-bump' : ''}`}
+              >
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {[0, 1, 2, 3].map((slot) => {
+                    const filled = slot < selectedIds.length;
+                    return (
+                      <span
+                        key={slot}
+                        className={`w-2 h-2 rounded-full transition-all duration-200 ${
+                          filled
+                            ? 'bg-[#FF5C8D] scale-110 ring-1 ring-zinc-950/60'
+                            : 'bg-zinc-200 dark:bg-zinc-700 scale-90'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <span
+                  className={`text-xs font-black transition-colors duration-200 ${
+                    selectedIds.length === 4 ? 'text-[#FF5C8D]' : 'text-zinc-500'
+                  }`}
+                >
+                  {ui.selectedCount(selectedIds.length)}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -257,7 +305,11 @@ export function Board({
                 onClick={onShuffle}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-white dark:bg-zinc-900 zine-btn"
               >
-                <Shuffle className="w-4 h-4" />
+                <Shuffle
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    shuffling ? 'rotate-180 scale-110' : ''
+                  }`}
+                />
                 {ui.shuffleBtn}
               </button>
 
@@ -283,10 +335,13 @@ export function Board({
               </button>
 
               <button
+                key={`submit-${selectedIds.length === 4 ? maxBumpTick : 0}`}
                 type="button"
                 onClick={onSubmit}
                 disabled={selectedIds.length !== 4}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-xs sm:text-sm action-submit zine-btn"
+                className={`inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-xs sm:text-sm action-submit zine-btn ${
+                  selectedIds.length === 4 ? 'submit-ready animate-ready-bump' : ''
+                }`}
               >
                 <Send className="w-4 h-4" />
                 {ui.submitBtn}

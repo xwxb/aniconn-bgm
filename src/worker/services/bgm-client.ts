@@ -85,6 +85,15 @@ export const BgmSubjectCharacterSchema = z.object({
   name: z.string(),
   relation: z.string().optional().default(''),
   images: BgmImagesSchema,
+  actors: z
+    .array(
+      z.object({
+        id: z.number(),
+        name: z.string().optional(),
+      }),
+    )
+    .optional()
+    .default([]),
 });
 export type BgmSubjectCharacter = z.infer<typeof BgmSubjectCharacterSchema>;
 

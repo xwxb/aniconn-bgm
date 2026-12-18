@@ -508,12 +508,29 @@ async function generateCharacterGroups(date: string, seed: string, bgmClient: Bg
 
       const usedCharIds = new Set<number>();
       const blockedSubjectIds = new Set<number>([ensemble.id]);
+      const chosenSeiyuuIds = new Set<number>([easySeiyuu.id, medSeiyuu.id, hardSeiyuu.id]);
+      const seiyuuCharIdSets = [
+        new Set(s1Chars.map((c) => c.id)),
+        new Set(s2Chars.map((c) => c.id)),
+        new Set(s3Chars.map((c) => c.id)),
+      ];
+      const allSeiyuuCharIds = new Set<number>([
+        ...seiyuuCharIdSets[0],
+        ...seiyuuCharIdSets[1],
+        ...seiyuuCharIdSets[2],
+      ]);
 
-      const protags = ensembleChars.filter((c) => c.relation === '主角');
-      const ensemblePool = protags.length >= 4 ? protags : ensembleChars;
+      // 过滤掉由当盘三位声优配音的主角团成员，彻底杜绝“盘面上出现 5 个同一声优角色”的歧义
+      const isCleanEnsembleChar = (c: (typeof ensembleChars)[number]) =>
+        !allSeiyuuCharIds.has(c.id) &&
+        !(c.actors ?? []).some((a) => chosenSeiyuuIds.has(a.id));
+
+      const cleanEnsembleChars = ensembleChars.filter(isCleanEnsembleChar);
+      const protags = cleanEnsembleChars.filter((c) => c.relation === '主角');
+      const ensemblePool = protags.length >= 4 ? protags : cleanEnsembleChars;
       const pickedEnsemble = seededSample(ensemblePool, 4, rng);
       if (pickedEnsemble.length < 4) {
-        throw new Error(`Ensemble ${ensemble.id} has < 4 chars`);
+        throw new Error(`Ensemble ${ensemble.id} has < 4 non-conflicting chars`);
       }
       for (const c of pickedEnsemble) {
         usedCharIds.add(c.id);
@@ -522,6 +539,7 @@ async function generateCharacterGroups(date: string, seed: string, bgmClient: Bg
       const pickForSeiyuu = (
         seiyuu: SeiyuuEntry,
         rawList: BgmPersonCharacter[],
+        otherSeiyuuCharIds: Set<number>,
       ): Array<{
         id: number;
         rawName: string;
@@ -536,7 +554,7 @@ async function generateCharacterGroups(date: string, seed: string, bgmClient: Bg
 
         const byCharId = new Map<number, BgmPersonCharacter>();
         for (const item of rawList) {
-          if (usedCharIds.has(item.id) || blockedSubjectIds.has(item.subject_id)) continue;
+          if (usedCharIds.has(item.id) || blockedSubjectIds.has(item.subject_id) || otherSeiyuuCharIds.has(item.id)) continue;
           const prev = byCharId.get(item.id);
           const itemScore = (item.staff === '主角' ? 10 : 0) + (item.subject_name_cn ? 2 : 0);
           const prevScore = prev
@@ -599,9 +617,9 @@ async function generateCharacterGroups(date: string, seed: string, bgmClient: Bg
         originalSubText: ensemble.jpTitle,
         imageUrl: pickBestImageUrl(c.images, undefined, 'portrait'),
       }));
-      const g1Raw = pickForSeiyuu(easySeiyuu, s1Chars);
-      const g2Raw = pickForSeiyuu(medSeiyuu, s2Chars);
-      const g3Raw = pickForSeiyuu(hardSeiyuu, s3Chars);
+      const g1Raw = pickForSeiyuu(easySeiyuu, s1Chars, new Set([...seiyuuCharIdSets[1], ...seiyuuCharIdSets[2]]));
+      const g2Raw = pickForSeiyuu(medSeiyuu, s2Chars, new Set([...seiyuuCharIdSets[0], ...seiyuuCharIdSets[2]]));
+      const g3Raw = pickForSeiyuu(hardSeiyuu, s3Chars, new Set([...seiyuuCharIdSets[0], ...seiyuuCharIdSets[1]]));
 
       const allRaw = [...g0Raw, ...g1Raw, ...g2Raw, ...g3Raw];
       const details = await Promise.all(allRaw.map((c) => bgmClient.getCharacterDetail(c.id)));

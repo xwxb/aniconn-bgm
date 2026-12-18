@@ -457,6 +457,10 @@ export function App() {
             rejectTick={game.rejectTick}
             maxBumpTick={game.maxBumpTick}
             shuffling={game.shuffling}
+            dealing={game.dealing}
+            hitFlashIds={game.hitFlashIds}
+            boardEffect={game.boardEffect}
+            boardEffectTick={game.boardEffectTick}
             lostHeartIndex={game.lostHeartIndex}
             showCharName={showCharName}
             showCharSource={showCharSource}
@@ -585,7 +589,7 @@ export function App() {
           }}
         />
       )}
-      <ConfettiBurst trigger={game.winConfettiTick} />
+      <ConfettiBurst event={game.burstEvent} />
     </div>
   );
 }

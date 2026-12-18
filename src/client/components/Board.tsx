@@ -44,6 +44,10 @@ interface BoardProps {
   rejectTick: number;
   maxBumpTick: number;
   shuffling: boolean;
+  dealing: boolean;
+  hitFlashIds: number[];
+  boardEffect: 'thump' | 'shake' | null;
+  boardEffectTick: number;
   lostHeartIndex: number | null;
   showCharName: boolean;
   showCharSource: boolean;
@@ -75,6 +79,10 @@ export function Board({
   rejectTick,
   maxBumpTick,
   shuffling,
+  dealing,
+  hitFlashIds,
+  boardEffect,
+  boardEffectTick,
   lostHeartIndex,
   showCharName,
   showCharSource,
@@ -112,7 +120,16 @@ export function Board({
   const multiHintActive = hintedGroupOrder.length > 1;
 
   return (
-    <section className="w-full max-w-2xl mx-auto px-3 sm:px-4 pb-6">
+    <section
+      data-fx-tick={boardEffectTick}
+      className={`w-full max-w-2xl mx-auto px-3 sm:px-4 pb-6 ${
+        boardEffect === 'thump'
+          ? 'animate-board-thump'
+          : boardEffect === 'shake'
+            ? 'animate-board-shake'
+            : ''
+      }`}
+    >
       {puzzle.isFallback && (
         <div className="mb-3 px-3 py-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 border-2 border-zinc-950 dark:border-amber-400 text-xs font-bold">
           {ui.fallbackNotice}
@@ -135,7 +152,7 @@ export function Board({
             return (
               <div
                 key={group.level}
-                className={`relative overflow-hidden rounded-2xl p-3 sm:p-4 zine-box animate-pop-in ${theme.bgClass}`}
+                className={`relative overflow-hidden rounded-2xl p-3 sm:p-4 zine-box animate-banner-slam ${theme.bgClass}`}
               >
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-white/45 to-transparent animate-tile-sheen" />
@@ -269,8 +286,11 @@ export function Board({
                 shaking={shakingIds.includes(tile.id)}
                 jumping={jumpIdx >= 0}
                 jumpDelayMs={jumpIdx >= 0 ? jumpIdx * 65 : 0}
+                hitFlash={hitFlashIds.includes(tile.id)}
                 shuffling={shuffling}
                 shuffleDelayMs={(tileIdx % 4) * 28}
+                dealing={dealing}
+                dealDelayMs={((Math.floor(tileIdx / 4) + (tileIdx % 4)) * 26)}
                 showName={showName}
                 showSubText={showSubText}
                 onToggle={onToggleSelect}

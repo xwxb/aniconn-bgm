@@ -233,7 +233,7 @@ export interface UIText {
 
 const ZH_UI: UIText = {
   appTitle: '番联！',
-  appSubtitle: '16 格里藏着 4 条二次元暗线，真宅来破！',
+  appSubtitle: '动漫高手挑战！找出 16 格里的 4 条暗线',
   endlessBadge: '无限彩蛋',
   helpTitle: '玩法说明',
   statsTitle: '生涯与成就',

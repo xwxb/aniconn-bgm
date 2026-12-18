@@ -35,6 +35,11 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+// ±1.8% 细微随机音调扰动，避免高频重复点击显得机械刺耳
+function jitter(freq: number, amount = 0.018): number {
+  return freq * (1 + (Math.random() * 2 - 1) * amount);
+}
+
 function playTone(
   ctx: AudioContext,
   freq: number,
@@ -55,13 +60,18 @@ function playTone(
   }
 
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(peakGain, now + Math.min(0.014, duration * 0.25));
+  gain.gain.linearRampToValueAtTime(peakGain, now + Math.min(0.012, duration * 0.25));
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
   osc.stop(now + duration + 0.02);
+}
+
+// 极短高频机械键帽瞬态敲击，赋予点击实体物理触感
+function playClickTransient(ctx: AudioContext, startOffset = 0, gainScale = 1): void {
+  playTone(ctx, jitter(1850, 0.06), startOffset, 0.018, 'triangle', 0.045 * gainScale, 680);
 }
 
 function vibrate(pattern: number | number[]): void {
@@ -74,8 +84,10 @@ function vibrate(pattern: number | number[]): void {
   }
 }
 
-// 选中第 1~4 张时音高递进（C5 → D5 → E5 → G5），凑齐 4 张天然有和弦满足感
+// 选中第 1~4 张时音高递进（C5 → D5 → E5 → G5），第 4 张叠加高八度准备和弦
 const SELECT_NOTES = [523.25, 587.33, 659.25, 783.99];
+// 每解开第 1~4 组时整体音阶上扬，越接近通关越兴奋
+const COMBO_PITCH_SCALE = [1, 1.06, 1.122, 1.26];
 
 export const gameSfx = {
   select(newCount: number): void {
@@ -83,60 +95,75 @@ export const gameSfx = {
     const idx = Math.max(0, Math.min(SELECT_NOTES.length - 1, newCount - 1));
     vibrate(10);
     if (!ctx) return;
-    const base = SELECT_NOTES[idx];
-    playTone(ctx, base, 0, 0.11, 'triangle', 0.09, base * 1.04);
+    playClickTransient(ctx, 0, 1);
+    const base = jitter(SELECT_NOTES[idx]);
+    playTone(ctx, base, 0, 0.105, 'triangle', 0.088, base * 1.04);
     if (newCount === 4) {
-      // 满 4 张追加一个轻盈高八度泛音提示“已就绪”
-      playTone(ctx, 1046.5, 0.045, 0.16, 'sine', 0.065);
+      playTone(ctx, 1046.5, 0.045, 0.16, 'sine', 0.068);
     }
   },
 
   deselect(): void {
     const ctx = getAudioContext();
     if (!ctx) return;
-    playTone(ctx, 440, 0, 0.085, 'sine', 0.06, 330);
+    playClickTransient(ctx, 0, 0.65);
+    playTone(ctx, jitter(430), 0, 0.08, 'sine', 0.055, 315);
   },
 
   rejectMax(): void {
     vibrate([22, 30, 22]);
     const ctx = getAudioContext();
     if (!ctx) return;
-    playTone(ctx, 195, 0, 0.075, 'sawtooth', 0.055, 165);
-    playTone(ctx, 160, 0.08, 0.095, 'sawtooth', 0.055, 130);
+    playTone(ctx, 195, 0, 0.075, 'sawtooth', 0.055, 160);
+    playTone(ctx, 155, 0.075, 0.095, 'sawtooth', 0.055, 125);
   },
 
   shuffle(): void {
     vibrate(12);
     const ctx = getAudioContext();
     if (!ctx) return;
-    playTone(ctx, 360, 0, 0.055, 'triangle', 0.045, 480);
-    playTone(ctx, 460, 0.05, 0.055, 'triangle', 0.045, 620);
+    playClickTransient(ctx, 0, 0.8);
+    playClickTransient(ctx, 0.045, 0.7);
+    playTone(ctx, jitter(360), 0, 0.055, 'triangle', 0.045, 490);
+    playTone(ctx, jitter(470), 0.05, 0.06, 'triangle', 0.045, 640);
   },
 
   hint(): void {
     const ctx = getAudioContext();
     if (!ctx) return;
     playTone(ctx, 659.25, 0, 0.11, 'sine', 0.07);
-    playTone(ctx, 987.77, 0.08, 0.18, 'sine', 0.07);
+    playTone(ctx, 987.77, 0.075, 0.18, 'sine', 0.07);
   },
 
-  solveGroup(): void {
-    vibrate([15, 40, 25]);
+  solveGroup(solvedCount = 1): void {
+    vibrate([15, 35, 25]);
     const ctx = getAudioContext();
     if (!ctx) return;
+    const scale = COMBO_PITCH_SCALE[Math.max(0, Math.min(COMBO_PITCH_SCALE.length - 1, solvedCount - 1))];
+    // 命中瞬间的清脆闪击音
+    playClickTransient(ctx, 0, 1.2);
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, i) => {
-      playTone(ctx, f, i * 0.065, 0.18, 'triangle', 0.085);
+      playTone(ctx, f * scale, 0.05 + i * 0.062, 0.19, 'triangle', 0.085);
     });
+  },
+
+  // 横幅砸定瞬间的低频落地震感音
+  thump(): void {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    playTone(ctx, 118, 0, 0.13, 'sine', 0.12, 46);
+    playClickTransient(ctx, 0, 0.7);
   },
 
   win(): void {
     vibrate([20, 40, 20, 40, 45]);
     const ctx = getAudioContext();
     if (!ctx) return;
-    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    playClickTransient(ctx, 0, 1.3);
+    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
     chord.forEach((f, i) => {
-      playTone(ctx, f, i * 0.075, 0.32, 'triangle', 0.085);
+      playTone(ctx, f, 0.04 + i * 0.068, 0.34, 'triangle', 0.082);
     });
   },
 
@@ -152,7 +179,7 @@ export const gameSfx = {
     vibrate([35, 40, 45]);
     const ctx = getAudioContext();
     if (!ctx) return;
-    playTone(ctx, 260, 0, 0.13, 'sawtooth', 0.055, 195);
-    playTone(ctx, 190, 0.11, 0.18, 'sawtooth', 0.05, 140);
+    playTone(ctx, 240, 0, 0.13, 'sawtooth', 0.055, 180);
+    playTone(ctx, 175, 0.1, 0.19, 'sawtooth', 0.05, 125);
   },
 };

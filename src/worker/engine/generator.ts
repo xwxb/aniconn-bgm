@@ -58,7 +58,7 @@ export interface BoardValidationReport {
  * - 年份类规则：精确校验首播年份区间
  * - 评分分档规则：精确校验 Bangumi 社区评分范围
  */
-export function subjectMatchesRule(subject: BgmSubject, rule: AnimeRule): boolean {
+export function subjectMatchesRule(subject: BgmSubject, rule: AnimeRule, tagTopN = 5): boolean {
   // 1. 评分分档判定
   if (rule.rating && rule.rating.length > 0) {
     const score = subject.rating?.score;
@@ -94,7 +94,7 @@ export function subjectMatchesRule(subject: BgmSubject, rule: AnimeRule): boolea
   // 3. 核心标签判定（meta_tags + Top 5 社区高频标签）
   const checkTags = rule.matchTags && rule.matchTags.length > 0 ? rule.matchTags : rule.tags;
   if (!checkTags || checkTags.length === 0) return false;
-  const coreTags = getSubjectCoreTags(subject);
+  const coreTags = getSubjectCoreTags(subject, tagTopN);
   return checkTags.some((t) => coreTags.has(t.toLowerCase()));
 }
 
@@ -116,7 +116,7 @@ export function validateAnimeBoard(
   // 构造 16×4 匹配矩阵（每张牌对所属组强制为 true，对其他组按严格核心规则反查）
   const matchMatrix: boolean[][] = allSubjects.map((subj, idx) => {
     const ownGroup = Math.floor(idx / 4);
-    return rules.map((rule, rIdx) => (rIdx === ownGroup ? true : subjectMatchesRule(subj, rule)));
+    return rules.map((rule, rIdx) => (rIdx === ownGroup ? true : subjectMatchesRule(subj, rule, DIFFICULTY_CONFIG.anime.crossGroupTagTopN)));
   });
 
   // 统计每条规则在“其他 12 张牌”中的额外命中数
@@ -305,7 +305,7 @@ async function assembleAnimeGroupsFromRules(
       const traps: Array<{ s: BgmSubject; trapRule: AnimeRule }> = [];
 
       for (const s of seededShuffle(valid, sampleRng)) {
-        const hitOther = otherRules.filter(({ r }) => subjectMatchesRule(s, r));
+        const hitOther = otherRules.filter(({ r }) => subjectMatchesRule(s, r, DIFFICULTY_CONFIG.anime.crossGroupTagTopN));
         if (hitOther.length === 0) {
           pure.push(s);
         } else if (hitOther.length === 1) {

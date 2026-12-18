@@ -45,6 +45,8 @@ export const DIFFICULTY_CONFIG = {
     objectiveMixChance: 0.5,
     /** 第 4 组（紫色高难位）抽取高难挑战池的概率（其余保留为纯标签） */
     purpleWildcardChance: 0.75,
+    /** 跨组防歧义校验深度：正向归属看 Top 5，组外排斥放宽检查到 Top 10 */
+    crossGroupTagTopN: 10,
     /** 单条规则在组外最多允许的“合法诱导陷阱”张数 */
     maxExtraTrapPerGroup: 1,
     /** 最大规则重试次数 */
@@ -88,6 +90,7 @@ export const EXCLUSIVE_TAG_PAIRS: ReadonlyArray<[string, string]> = [
   ['tag-school', 'tag-youth'],
   ['tag-tearjerker', 'tag-depressing'],
   ['tag-tearjerker', 'tag-healing'],
+  ['tag-healing', 'tag-horror'],
   ['tag-horror', 'tag-depressing'],
   // 跨维度互斥：制作公司与强绑定主创/题材
   ['studio-shaft', 'creator-shinbo'],

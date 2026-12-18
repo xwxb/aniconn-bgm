@@ -21,6 +21,7 @@ import { buildFallbackPuzzle } from './fallback';
 import { createPrng, getPuzzleNumber, seededSample, seededShuffle } from './prng';
 import {
   ACTIVE_ANIME_ALGORITHM,
+  DIFFICULTY_CONFIG,
   EXCLUSIVE_TAG_PAIRS,
   getAnimeMaxAttempts,
   pickAnimeRankWindow,
@@ -129,7 +130,7 @@ export function validateAnimeBoard(
     }
     extraMatchesPerGroup[r] = extra;
     // 单条规则在外部最多允许 1 张“合法诱导陷阱”，超过 1 张（即盘面上 >=6 张同属该类）直接淘汰
-    if (extra > 1) {
+    if (extra > DIFFICULTY_CONFIG.anime.maxExtraTrapPerGroup) {
       return {
         valid: false,
         solutionCount: 0,
@@ -550,9 +551,9 @@ async function generateCharacterGroups(date: string, seed: string, bgmClient: Bg
           .map((c) => ({
             char: c,
             score:
-              (c.staff === '主角' ? 50 : 0) +
-              Math.min(appearanceCount.get(c.id) ?? 1, 6) * 8 +
-              rng() * 14,
+              (c.staff === '主角' ? DIFFICULTY_CONFIG.character.protagWeight : 0) +
+              Math.min(appearanceCount.get(c.id) ?? 1, 6) * DIFFICULTY_CONFIG.character.appearanceWeight +
+              rng() * DIFFICULTY_CONFIG.character.randomJitter,
           }))
           .sort((a, b) => b.score - a.score);
 

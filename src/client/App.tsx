@@ -113,13 +113,6 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readSoundEnabled());
-  const [visualTheme, setVisualTheme] = useState<'zine' | 'clean'>(() => {
-    try {
-      return localStorage.getItem('bgm_conn_visual_theme_v1') === 'clean' ? 'clean' : 'zine';
-    } catch {
-      return 'zine';
-    }
-  });
   const [showCharName, setShowCharName] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('bgm_conn_char_name');
@@ -156,16 +149,6 @@ export function App() {
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
     persistLang(lang);
   }, [lang]);
-
-  useEffect(() => {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.dataset.theme = visualTheme;
-    try {
-      localStorage.setItem('bgm_conn_visual_theme_v1', visualTheme);
-    } catch {
-      // ignore
-    }
-  }, [visualTheme]);
 
   useEffect(() => {
     try {
@@ -310,6 +293,12 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <div className="w-full h-1.5 grid grid-cols-4 shrink-0" aria-hidden="true">
+        <span className="bg-[#FFD600]" />
+        <span className="bg-[#A3E635]" />
+        <span className="bg-[#38BDF8]" />
+        <span className="bg-[#D8B4FE]" />
+      </div>
       <Header
         lang={lang}
         mode={mode}
@@ -319,7 +308,6 @@ export function App() {
         puzzle={puzzle}
         tagBlitzUnlocked={game.tagBlitzUnlocked}
         endlessUnlocked={game.endlessUnlocked}
-        visualTheme={visualTheme}
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled((v) => !v)}
         onChangeMode={handleChangeMode}
@@ -549,14 +537,12 @@ export function App() {
       {openSettings && (
         <SettingsModal
           lang={lang}
-          visualTheme={visualTheme}
           showCharName={showCharName}
           showCharSource={showCharSource}
           status={game.status}
           stats={game.stats}
           revealUnlocked={game.revealUnlocked}
           onToggleLang={handleToggleLang}
-          onChangeTheme={setVisualTheme}
           onToggleCharName={() => setShowCharName((s) => !s)}
           onToggleCharSource={() => setShowCharSource((s) => !s)}
           onResetCurrent={game.resetCurrentPuzzle}

@@ -14,6 +14,21 @@ export default {
           '-apple-system',
           'sans-serif',
         ],
+        display: [
+          '"Archivo Black"',
+          '"Dela Gothic One"',
+          '"PingFang SC"',
+          '"Hiragino Sans GB"',
+          '"Noto Sans SC"',
+          'sans-serif',
+        ],
+        mono: [
+          '"JetBrains Mono"',
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'monospace',
+        ],
       },
       colors: {
         bgm: {

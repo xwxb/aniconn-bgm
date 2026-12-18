@@ -9,7 +9,6 @@ import {
   Globe,
   HelpCircle,
   Infinity as InfinityIcon,
-  Palette,
   RotateCcw,
   Trophy,
   Upload,
@@ -669,14 +668,12 @@ export function AchievementsModal({
  */
 export function SettingsModal({
   lang,
-  visualTheme,
   showCharName,
   showCharSource,
   status,
   stats,
   revealUnlocked,
   onToggleLang,
-  onChangeTheme,
   onToggleCharName,
   onToggleCharSource,
   onResetCurrent,
@@ -687,14 +684,12 @@ export function SettingsModal({
   onClose,
 }: {
   lang: Lang;
-  visualTheme: 'zine' | 'clean';
   showCharName: boolean;
   showCharSource: boolean;
   status: GameStatus;
   stats: PlayerStats;
   revealUnlocked: boolean;
   onToggleLang: () => void;
-  onChangeTheme: (theme: 'zine' | 'clean') => void;
   onToggleCharName: () => void;
   onToggleCharSource: () => void;
   onResetCurrent: () => void;
@@ -763,43 +758,6 @@ export function SettingsModal({
               {lang === 'en' ? ui.langEn : ui.langZh}
             </span>
           </button>
-
-          <div className="p-3 rounded-xl bg-white border-2 border-zinc-950 space-y-2">
-            <div className="flex items-center gap-2 text-xs font-black">
-              <Palette className="w-4 h-4 text-[#FF5C8D]" />
-              <span>{ui.themeLabel}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => onChangeTheme('zine')}
-                className={`p-2 rounded-lg text-left border-2 transition-all ${
-                  visualTheme === 'zine'
-                    ? 'border-zinc-950 bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-                }`}
-              >
-                <div className="text-xs font-black">{ui.themeZine}</div>
-                <div className="text-[10px] font-bold opacity-75 mt-0.5">
-                  {lang === 'en' ? 'Pop ink & comic grid' : '粗边撞色 · 点阵漫画'}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeTheme('clean')}
-                className={`p-2 rounded-lg text-left border-2 transition-all ${
-                  visualTheme === 'clean'
-                    ? 'border-rose-500 bg-rose-50 text-rose-950 shadow-sm'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-                }`}
-              >
-                <div className="text-xs font-black">{ui.themeClean}</div>
-                <div className="text-[10px] font-bold opacity-75 mt-0.5">
-                  {lang === 'en' ? 'Hairline & classic flat' : '细线平铺 · 经典番组感'}
-                </div>
-              </button>
-            </div>
-          </div>
 
           <label className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black cursor-pointer">
             <span>{ui.charNameSetting}</span>

@@ -232,14 +232,14 @@ export interface UIText {
 }
 
 const ZH_UI: UIText = {
-  appTitle: 'BANGUMI 16宫格',
-  appSubtitle: 'ACG CONNECTIONS · 每日四组暗线推理',
+  appTitle: '番联！',
+  appSubtitle: '16 格里藏着 4 条二次元暗线，真宅来破！',
   endlessBadge: '无限彩蛋',
   helpTitle: '玩法说明',
   statsTitle: '生涯与成就',
   settingsTitle: '设置与更多',
-  dailyBtn: '今日一题',
-  archiveBtn: '14天回溯',
+  dailyBtn: '今日',
+  archiveBtn: '往期',
   archivePrefix: '往期',
   endlessNextBtn: '换一局',
   endlessBtn: '无限练习',
@@ -352,14 +352,14 @@ const ZH_UI: UIText = {
 };
 
 const EN_UI: UIText = {
-  appTitle: 'BANGUMI CONNECTIONS',
-  appSubtitle: 'ACG 16-TILE PUZZLE · DAILY 4×4 LINKS',
+  appTitle: 'ANICONN',
+  appSubtitle: '4 hidden anime links in 16 tiles — prove your power level',
   endlessBadge: 'ENDLESS',
   helpTitle: 'How to Play',
   statsTitle: 'Stats & Achievements',
   settingsTitle: 'Settings',
-  dailyBtn: 'Daily',
-  archiveBtn: '14-Day Archive',
+  dailyBtn: 'TODAY',
+  archiveBtn: 'ARCHIVE',
   archivePrefix: 'Archive',
   endlessNextBtn: 'New Board',
   endlessBtn: 'Endless',

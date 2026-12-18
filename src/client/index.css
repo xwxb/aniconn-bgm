@@ -3,104 +3,109 @@
 @tailwind utilities;
 
 /* ==========================================================================
- * 双视觉风格体系（均采用高对比亮色体系，无深色模式对比度隐患）：
- * 1. data-theme="zine"  — 漫画涂鸦风（点阵纸张 + 墨黑粗边 + 硬偏移阴影 + 撞色波普）
- * 2. data-theme="clean" — 极简复古风（Bangumi 经典极简：暖灰平铺画布 + 1px 细分割线
- *                         + 下划线页签 + 6px 利落圆角 + 经典柔彩平铺色块，零浮夸重影）
+ * 番联！4×4 — Manga Zine × Neubrutalism 独立游戏视觉体系
+ * 核心语汇：漫画原稿网点底纸 + 墨黑粗框 + 无模糊硬偏移阴影 + 高饱和四色撞色
  * ========================================================================== */
 
 @layer base {
   body {
-    background-color: #faf8f5;
+    background-color: #faf5ea;
     color: #18181b;
-    background-image: radial-gradient(rgba(24, 24, 27, 0.11) 1px, transparent 1px);
-    background-size: 18px 18px;
+    background-image:
+      radial-gradient(rgba(24, 24, 27, 0.12) 1.1px, transparent 1.1px),
+      radial-gradient(rgba(255, 62, 127, 0.06) 1.1px, transparent 1.1px);
+    background-size: 16px 16px, 32px 32px;
+    background-position: 0 0, 8px 8px;
     font-variant-numeric: tabular-nums;
-    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      color 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  html[data-theme='clean'] body {
-    background-color: #f7f6f4;
-    color: #1f1f1f;
-    background-image: none;
   }
 }
 
 @layer components {
-  /* ---- 容器与按钮（默认：漫画涂鸦风） ---- */
+  /* ---- 新粗野主义硬边容器与实体键帽按钮 ---- */
   .zine-box {
-    @apply border-2 border-zinc-950 shadow-[4px_4px_0px_#18181B];
+    @apply border-[2.5px] border-zinc-950 shadow-[4px_4px_0px_#18181B];
   }
 
   .zine-box-sm {
-    @apply border-2 border-zinc-950 shadow-[2px_2px_0px_#18181B];
+    @apply border-2 border-zinc-950 shadow-[2.5px_2.5px_0px_#18181B];
   }
 
   .zine-btn {
     @apply border-2 border-zinc-950 font-black tracking-tight
       shadow-[3px_3px_0px_#18181B]
-      hover:-translate-x-[1px] hover:-translate-y-[1px]
+      hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[4px_4px_0px_#18181B]
       active:translate-x-[2px] active:translate-y-[2px] active:shadow-none
       disabled:opacity-40 disabled:pointer-events-none;
+    transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 130ms ease,
+      border-color 130ms ease,
+      box-shadow 130ms ease;
+  }
+
+  /* ---- 杂志刊号贴纸与模式/选关实体贴纸 ---- */
+  .issue-sticker {
+    @apply bg-[#FFD600] text-zinc-950 border-2 border-zinc-950 shadow-[2px_2px_0px_#18181B]
+      font-mono font-extrabold tracking-tight;
+  }
+
+  .mode-sticker {
+    @apply border-2 border-zinc-950 rounded-lg font-black tracking-tight
+      active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-none;
     transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
       background-color 140ms ease,
-      border-color 140ms ease,
-      box-shadow 140ms ease;
+      box-shadow 140ms ease,
+      color 140ms ease;
   }
 
-  /* ---- 头部控制条、期数与分段模式栏（默认：漫画涂鸦风） ---- */
-  .header-control-strip {
-    @apply bg-white px-2.5 py-2 rounded-xl border-2 border-zinc-950 shadow-[2px_2px_0px_#18181B];
+  .mode-sticker-active {
+    @apply bg-[#FF3E7F] text-white shadow-[3px_3px_0px_#18181B] -translate-y-[1px];
   }
 
-  .issue-pill {
-    @apply bg-[#FFD600] text-zinc-950 border-2 border-zinc-950 rounded;
+  .mode-sticker-idle {
+    @apply bg-[#FFFDF8] text-zinc-800 shadow-[2px_2px_0px_#18181B] hover:bg-[#FFF3C4] hover:-translate-y-[1px];
   }
 
-  .mode-tabs-wrap {
-    @apply bg-zinc-100 border-2 border-zinc-950 rounded-lg p-0.5;
+  .stage-pill {
+    @apply border-2 border-zinc-950 rounded-lg bg-[#FFFDF8] text-zinc-900 shadow-[2px_2px_0px_#18181B]
+      hover:bg-zinc-100 hover:-translate-y-[1px]
+      active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-none;
+    transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 130ms ease,
+      box-shadow 130ms ease;
   }
 
-  .mode-tab-active {
-    @apply bg-[#FF5C8D] text-zinc-950 border border-zinc-950 shadow-[1.5px_1.5px_0px_#18181B];
+  .stage-pill-daily {
+    @apply border-2 border-zinc-950 rounded-lg bg-zinc-950 text-[#FFD600] shadow-[3px_3px_0px_#FF3E7F] -translate-y-[1px];
   }
 
-  .mode-tab-idle {
-    @apply text-zinc-600 hover:bg-zinc-200/80;
+  .stage-pill-archive {
+    @apply border-2 border-zinc-950 rounded-lg bg-zinc-950 text-[#38BDF8] shadow-[3px_3px_0px_#38BDF8] -translate-y-[1px];
   }
 
-  .pill-btn {
-    @apply border-2 border-zinc-950 bg-zinc-100 text-zinc-900 hover:bg-zinc-200;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  .stage-pill-endless {
+    @apply border-2 border-zinc-950 rounded-lg bg-zinc-950 text-[#A3E635] shadow-[3px_3px_0px_#A3E635] -translate-y-[1px];
   }
 
-  .pill-btn-daily-active {
-    @apply border-2 border-zinc-950 bg-zinc-950 text-[#FFD600];
-  }
-
-  .pill-btn-archive-active {
-    @apply border-2 border-zinc-950 bg-zinc-950 text-[#38BDF8];
-  }
-
-  .pill-btn-endless-active {
-    @apply border-2 border-zinc-950 bg-zinc-950 text-[#A3E635];
-  }
-
-  /* ---- 主操作按钮（提示 / 提交） ---- */
+  /* ---- 主操作键（提示 / 街机提交推键） ---- */
   .action-hint {
     @apply bg-[#FFD600] text-zinc-950;
   }
 
   .action-submit {
-    @apply bg-[#FF5C8D] text-zinc-950;
+    @apply bg-[#FF3E7F] text-white;
   }
 
-  /* ---- 16 宫格卡片（默认：漫画涂鸦风） ---- */
+  .submit-ready {
+    box-shadow:
+      4px 4px 0px #18181b,
+      0 0 0 3px rgba(255, 62, 127, 0.38);
+  }
+
+  /* ---- 16 宫格漫画分镜卡片 ---- */
   .tile-card {
-    @apply rounded-xl border-2 border-zinc-950 bg-zinc-900
+    @apply rounded-lg border-[2.5px] border-zinc-950 bg-zinc-900
       shadow-[3px_3px_0px_#18181B] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#18181B]
-      active:scale-[0.96];
+      active:scale-[0.95];
     transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
       border-color 180ms ease,
@@ -109,17 +114,11 @@
   }
 
   .tile-card-selected {
-    @apply ring-4 ring-[#FF5C8D] border-[#FF5C8D] -translate-y-1 shadow-[5px_5px_0px_#FF5C8D] scale-[1.015] z-10;
+    @apply ring-[3px] ring-[#FF3E7F] border-[#FF3E7F] -translate-y-1.5 shadow-[5px_5px_0px_#FF3E7F] scale-[1.02] z-10;
   }
 
   .tile-card-dimmed {
-    @apply opacity-75 saturate-[0.78] scale-[0.985] hover:opacity-100 hover:saturate-100 hover:scale-100;
-  }
-
-  .submit-ready {
-    box-shadow:
-      3px 3px 0px #18181b,
-      0 0 0 3px rgba(255, 92, 141, 0.32);
+    @apply opacity-75 saturate-[0.72] scale-[0.985] hover:opacity-100 hover:saturate-100 hover:scale-100;
   }
 
   .tile-card-rejected {
@@ -133,7 +132,7 @@
   .tile-caption {
     background: linear-gradient(
       to top,
-      rgba(9, 9, 11, 0.92) 0%,
+      rgba(9, 9, 11, 0.94) 0%,
       rgba(9, 9, 11, 0.68) 62%,
       rgba(9, 9, 11, 0) 100%
     );
@@ -143,11 +142,16 @@
   .tile-caption-selected {
     background: linear-gradient(
       to top,
-      rgba(159, 18, 57, 0.94) 0%,
+      rgba(190, 24, 93, 0.95) 0%,
       rgba(24, 24, 27, 0.78) 68%,
       rgba(24, 24, 27, 0) 100%
     );
     transition: background 180ms ease;
+  }
+
+  /* ---- 街机底部状态 HUD ---- */
+  .arcade-hud {
+    @apply bg-zinc-950 text-white border-2 border-zinc-950 shadow-[3px_3px_0px_#FF3E7F];
   }
 
   .no-scrollbar::-webkit-scrollbar {
@@ -158,7 +162,7 @@
     scrollbar-width: none;
   }
 
-  /* ---- 四色难度横幅（默认：漫画涂鸦风高饱和撞色） ---- */
+  /* ---- 四色难度横幅（高饱和波普撞色） ---- */
   .diff-banner-0 {
     background-color: #ffd600;
   }
@@ -214,306 +218,6 @@
   .diff-desc-3 {
     color: rgba(24, 24, 27, 0.88);
   }
-}
-
-/* ==========================================================================
- * 极简复古风覆盖层（html[data-theme="clean"]）
- * 设计语汇：经典 Bangumi 网页工具感 —— 去除嵌套卡片套娃与浮夸重影，
- * 用 1px 细分割线、下划线页签、6px 利落小圆角与平铺低饱和色块建立清晰秩序。
- * ========================================================================== */
-html[data-theme='clean'] .zine-box {
-  border: 1px solid #d9d6d0 !important;
-  border-radius: 8px !important;
-  box-shadow: 0 2px 0 rgba(31, 31, 31, 0.04) !important;
-}
-
-html[data-theme='clean'] .zine-box-sm {
-  border: 1px solid #dfdcd7 !important;
-  border-radius: 6px !important;
-  box-shadow: 0 1px 0 rgba(31, 31, 31, 0.04) !important;
-}
-
-html[data-theme='clean'] .zine-btn {
-  border: 1px solid #d4d1cb !important;
-  border-radius: 6px !important;
-  box-shadow: 0 1px 0 rgba(31, 31, 31, 0.06) !important;
-  font-weight: 700 !important;
-  letter-spacing: 0 !important;
-}
-
-html[data-theme='clean'] .zine-btn:hover {
-  transform: none !important;
-  border-color: #b8b4ac !important;
-  background-color: #faf9f7;
-}
-
-html[data-theme='clean'] .zine-btn:active {
-  transform: translateY(1px) !important;
-  box-shadow: none !important;
-}
-
-/* 头部控制条：去掉卡片套娃，改为极简下分割线导航带 */
-html[data-theme='clean'] .header-control-strip {
-  background-color: transparent !important;
-  border: none !important;
-  border-top: 1px solid #e2dfd9 !important;
-  border-bottom: 1px solid #e2dfd9 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 6px 2px !important;
-}
-
-/* 弹窗内部粗黑边柔化为 1px 细边 */
-html[data-theme='clean'] .border-zinc-950 {
-  border-color: #dedbd5 !important;
-}
-
-html[data-theme='clean'] .border-2.border-zinc-950 {
-  border-width: 1px !important;
-}
-
-/* 期数：纯文字排版微底，不做胶囊贴纸 */
-html[data-theme='clean'] .issue-pill {
-  background-color: #efede9 !important;
-  color: #5c5954 !important;
-  border: 1px solid #dcd9d2 !important;
-  border-radius: 4px !important;
-  font-weight: 700 !important;
-}
-
-/* 模式切换：经典古早下划线页签（非气泡胶囊） */
-html[data-theme='clean'] .mode-tabs-wrap {
-  background-color: transparent !important;
-  border: none !important;
-  border-radius: 0 !important;
-  padding: 0 !important;
-  gap: 10px !important;
-  margin-right: 4px !important;
-}
-
-html[data-theme='clean'] .mode-tab-active {
-  background-color: transparent !important;
-  color: #c83e6b !important;
-  border: none !important;
-  border-bottom: 2px solid #e05380 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 5px 2px !important;
-}
-
-html[data-theme='clean'] .mode-tab-idle {
-  background-color: transparent !important;
-  color: #6b6862 !important;
-  border: none !important;
-  border-bottom: 2px solid transparent !important;
-  border-radius: 0 !important;
-  padding: 5px 2px !important;
-}
-
-html[data-theme='clean'] .mode-tab-idle:hover {
-  color: #1f1f1f !important;
-  background-color: transparent !important;
-}
-
-/* 期数按钮：轻巧方形标签感 */
-html[data-theme='clean'] .pill-btn {
-  background-color: #ffffff !important;
-  color: #4a4844 !important;
-  border: 1px solid #d8d5ce !important;
-  border-radius: 5px !important;
-  font-weight: 600 !important;
-}
-
-html[data-theme='clean'] .pill-btn:hover {
-  background-color: #f0eeea !important;
-  color: #1f1f1f !important;
-}
-
-html[data-theme='clean'] .pill-btn-daily-active {
-  background-color: #2c2b29 !important;
-  color: #ffffff !important;
-  border: 1px solid #2c2b29 !important;
-  border-radius: 5px !important;
-  font-weight: 700 !important;
-}
-
-html[data-theme='clean'] .pill-btn-archive-active {
-  background-color: #2f6f9f !important;
-  color: #ffffff !important;
-  border: 1px solid #2f6f9f !important;
-  border-radius: 5px !important;
-}
-
-html[data-theme='clean'] .pill-btn-endless-active {
-  background-color: #3f7d47 !important;
-  color: #ffffff !important;
-  border: 1px solid #3f7d47 !important;
-  border-radius: 5px !important;
-}
-
-html[data-theme='clean'] .action-hint {
-  background-color: #fdf6dc !important;
-  color: #6b4e08 !important;
-  border-color: #e4cf84 !important;
-}
-
-html[data-theme='clean'] .action-hint:hover {
-  background-color: #faefc3 !important;
-}
-
-html[data-theme='clean'] .action-submit {
-  background-color: #e05380 !important;
-  color: #ffffff !important;
-  border-color: #c83e6b !important;
-}
-
-html[data-theme='clean'] .action-submit:hover {
-  background-color: #c83e6b !important;
-}
-
-html[data-theme='clean'] .submit-ready {
-  box-shadow:
-    0 1px 0 rgba(31, 31, 31, 0.06),
-    0 0 0 3px rgba(224, 83, 128, 0.25) !important;
-}
-
-/* 16 宫格卡片：经典动画目录卡质感（6px 利落圆角 + 1px 细框 + 无重影） */
-html[data-theme='clean'] .tile-card {
-  border-radius: 6px !important;
-  border: 1px solid #d5d2cc !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
-}
-
-html[data-theme='clean'] .tile-card:hover {
-  border-color: #b0aca4 !important;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.09) !important;
-}
-
-html[data-theme='clean'] .tile-card-selected {
-  border-color: #e05380 !important;
-  box-shadow:
-    0 0 0 2.5px #e05380,
-    0 6px 14px rgba(224, 83, 128, 0.28) !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
-}
-
-html[data-theme='clean'] .tile-card-rejected {
-  border-color: #e11d48 !important;
-  box-shadow:
-    0 0 0 2.5px #e11d48,
-    0 4px 12px rgba(225, 29, 72, 0.28) !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
-}
-
-html[data-theme='clean'] .tile-card-hinted {
-  border-color: #d4a017 !important;
-  box-shadow: 0 0 0 2px #d4a017 !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
-}
-
-html[data-theme='clean'] .tile-caption {
-  border-top: none !important;
-  background: linear-gradient(
-    to top,
-    rgba(18, 18, 18, 0.9) 0%,
-    rgba(18, 18, 18, 0.62) 64%,
-    rgba(18, 18, 18, 0) 100%
-  ) !important;
-}
-
-html[data-theme='clean'] .tile-caption-selected {
-  border-top: none !important;
-  background: linear-gradient(
-    to top,
-    rgba(200, 62, 107, 0.94) 0%,
-    rgba(200, 62, 107, 0.68) 66%,
-    rgba(200, 62, 107, 0) 100%
-  ) !important;
-}
-
-/* 四色难度横幅：经典极简左色条平铺块（零重影、高可读、古早资料库秩序感） */
-html[data-theme='clean'] .diff-banner-0 {
-  background-color: #fdf8e1 !important;
-  border: 1px solid #e6d799 !important;
-  border-left: 4px solid #d4a017 !important;
-  border-radius: 6px !important;
-  box-shadow: none !important;
-}
-html[data-theme='clean'] .diff-badge-0 {
-  background-color: transparent !important;
-  color: #8a6407 !important;
-  border: none !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-html[data-theme='clean'] .diff-title-0 {
-  color: #3d2c02 !important;
-}
-html[data-theme='clean'] .diff-desc-0 {
-  color: #6b5212 !important;
-}
-
-html[data-theme='clean'] .diff-banner-1 {
-  background-color: #eef7ee !important;
-  border: 1px solid #c3dfc5 !important;
-  border-left: 4px solid #4e9a51 !important;
-  border-radius: 6px !important;
-  box-shadow: none !important;
-}
-html[data-theme='clean'] .diff-badge-1 {
-  background-color: transparent !important;
-  color: #2e6e31 !important;
-  border: none !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-html[data-theme='clean'] .diff-title-1 {
-  color: #183a1a !important;
-}
-html[data-theme='clean'] .diff-desc-1 {
-  color: #355c37 !important;
-}
-
-html[data-theme='clean'] .diff-banner-2 {
-  background-color: #edf5fa !important;
-  border: 1px solid #bdd7ea !important;
-  border-left: 4px solid #3b82b8 !important;
-  border-radius: 6px !important;
-  box-shadow: none !important;
-}
-html[data-theme='clean'] .diff-badge-2 {
-  background-color: transparent !important;
-  color: #25618f !important;
-  border: none !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-html[data-theme='clean'] .diff-title-2 {
-  color: #13314a !important;
-}
-html[data-theme='clean'] .diff-desc-2 {
-  color: #2f5470 !important;
-}
-
-html[data-theme='clean'] .diff-banner-3 {
-  background-color: #f4eff8 !important;
-  border: 1px solid #d5c2e6 !important;
-  border-left: 4px solid #8b5bb3 !important;
-  border-radius: 6px !important;
-  box-shadow: none !important;
-}
-html[data-theme='clean'] .diff-badge-3 {
-  background-color: transparent !important;
-  color: #64398a !important;
-  border: none !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-html[data-theme='clean'] .diff-title-3 {
-  color: #2f1745 !important;
-}
-html[data-theme='clean'] .diff-desc-3 {
-  color: #503369 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,10 +1,16 @@
 import { useEffect, useRef } from 'react';
 
-interface ConfettiBurstProps {
-  trigger: number;
+export interface BurstEvent {
+  id: number;
+  colors?: string[];
+  intensity?: 'group' | 'win';
 }
 
-const COLORS = ['#FFD600', '#A3E635', '#38BDF8', '#D8B4FE', '#FF5C8D'];
+interface ConfettiBurstProps {
+  event: BurstEvent | null;
+}
+
+const ALL_COLORS = ['#FFD600', '#A3E635', '#38BDF8', '#D8B4FE', '#FF3E7F'];
 
 interface Particle {
   x: number;
@@ -19,11 +25,11 @@ interface Particle {
   alpha: number;
 }
 
-export function ConfettiBurst({ trigger }: ConfettiBurstProps) {
+export function ConfettiBurst({ event }: ConfettiBurstProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (trigger <= 0) return;
+    if (!event || event.id <= 0) return;
     if (
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -43,33 +49,42 @@ export function ConfettiBurst({ trigger }: ConfettiBurstProps) {
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const originY = Math.min(height * 0.36, 320);
-    const particles: Particle[] = [];
-    const count = 78;
+    const isWin = event.intensity === 'win';
+    const palette = event.colors && event.colors.length > 0 ? event.colors : ALL_COLORS;
+    const count = isWin ? 92 : 28;
+    const originY = isWin ? Math.min(height * 0.34, 300) : Math.min(height * 0.28, 220);
 
+    const particles: Particle[] = [];
     for (let i = 0; i < count; i++) {
       const fromLeft = i % 2 === 0;
-      const spreadAngle = fromLeft
-        ? -Math.PI * (0.15 + Math.random() * 0.42)
-        : -Math.PI * (0.43 + Math.random() * 0.42);
-      const speed = 6 + Math.random() * 10;
+      const spreadAngle = isWin
+        ? fromLeft
+          ? -Math.PI * (0.14 + Math.random() * 0.44)
+          : -Math.PI * (0.42 + Math.random() * 0.44)
+        : -Math.PI * (0.2 + Math.random() * 0.6);
+      const speed = isWin ? 6.5 + Math.random() * 10.5 : 4.5 + Math.random() * 7;
       particles.push({
-        x: fromLeft ? width * 0.22 + (Math.random() - 0.5) * 60 : width * 0.78 + (Math.random() - 0.5) * 60,
-        y: originY + (Math.random() - 0.5) * 40,
+        x: isWin
+          ? fromLeft
+            ? width * 0.2 + (Math.random() - 0.5) * 60
+            : width * 0.8 + (Math.random() - 0.5) * 60
+          : width * 0.5 + (Math.random() - 0.5) * Math.min(width * 0.45, 280),
+        y: originY + (Math.random() - 0.5) * 32,
         vx: Math.cos(spreadAngle) * speed,
-        vy: Math.sin(spreadAngle) * speed - 2.5,
-        w: 6 + Math.random() * 6,
-        h: 4 + Math.random() * 5,
+        vy: Math.sin(spreadAngle) * speed - (isWin ? 2.5 : 1.5),
+        w: (isWin ? 6 : 5) + Math.random() * 6,
+        h: (isWin ? 4 : 4) + Math.random() * 4.5,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.26,
-        color: COLORS[i % COLORS.length],
+        vrot: (Math.random() - 0.5) * 0.28,
+        color: palette[i % palette.length],
         alpha: 1,
       });
     }
 
     let rafId = 0;
     const start = performance.now();
-    const maxDuration = 1850;
+    const fadeStart = isWin ? 1150 : 620;
+    const maxDuration = isWin ? 1900 : 1150;
 
     const tick = (now: number) => {
       const elapsed = now - start;
@@ -79,11 +94,11 @@ export function ConfettiBurst({ trigger }: ConfettiBurstProps) {
       for (const p of particles) {
         p.x += p.vx;
         p.y += p.vy;
-        p.vx *= 0.988;
+        p.vx *= 0.986;
         p.vy += 0.28;
         p.rot += p.vrot;
-        if (elapsed > 1100) {
-          p.alpha = Math.max(0, 1 - (elapsed - 1100) / (maxDuration - 1100));
+        if (elapsed > fadeStart) {
+          p.alpha = Math.max(0, 1 - (elapsed - fadeStart) / (maxDuration - fadeStart));
         }
         if (p.alpha > 0.01 && p.y < height + 30) {
           alive += 1;
@@ -109,7 +124,7 @@ export function ConfettiBurst({ trigger }: ConfettiBurstProps) {
       window.cancelAnimationFrame(rafId);
       ctx.clearRect(0, 0, width, height);
     };
-  }, [trigger]);
+  }, [event]);
 
   return (
     <canvas

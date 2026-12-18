@@ -27,7 +27,6 @@ interface HeaderProps {
   puzzle: PuzzleResponse | null;
   tagBlitzUnlocked: boolean;
   endlessUnlocked: boolean;
-  visualTheme: 'zine' | 'clean';
   soundEnabled: boolean;
   onToggleSound: () => void;
   onChangeMode: (mode: GameMode) => void;
@@ -49,7 +48,6 @@ export function Header({
   puzzle,
   tagBlitzUnlocked,
   endlessUnlocked,
-  visualTheme,
   soundEnabled,
   onToggleSound,
   onChangeMode,
@@ -65,89 +63,75 @@ export function Header({
   const visibleModes = MODE_CATALOG.filter(
     (item) => item.id !== 'tag-blitz' || tagBlitzUnlocked,
   );
+  const shortToday = today.slice(5).replace('-', '.');
+  const shortSelected = selectedDate.slice(5).replace('-', '.');
 
   return (
-    <header className="w-full max-w-2xl mx-auto pt-3 pb-2 px-3 sm:px-4">
-      {/* 第一行：报头 + 工具图标 */}
-      <div className="flex items-center justify-between gap-2 mb-2.5">
+    <header className="w-full max-w-2xl mx-auto pt-3 pb-2.5 px-3 sm:px-4">
+      {/* 第一行：漫画杂志封面报头 + 彩色键帽工具章 */}
+      <div className="flex items-start justify-between gap-2 mb-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`w-9 h-9 sm:w-10 sm:h-10 shrink-0 overflow-hidden select-none ${
-              visualTheme === 'clean'
-                ? 'rounded-md border border-[#F5C2D7]'
-                : 'rounded-lg zine-box-sm'
-            }`}
-          >
-            {visualTheme === 'clean' ? (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 64 64"
-                className="w-full h-full block"
-                aria-hidden="true"
-              >
-                <rect width="64" height="64" fill="#FCE7F3" />
-                <rect x="8" y="8" width="21" height="21" rx="4" fill="#F472B6" />
-                <rect x="35" y="8" width="21" height="21" rx="4" fill="#F9A8D4" />
-                <rect x="8" y="35" width="21" height="21" rx="4" fill="#F9A8D4" />
-                <rect x="35" y="35" width="21" height="21" rx="4" fill="#F472B6" />
-              </svg>
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 64 64"
-                className="w-full h-full block"
-                aria-hidden="true"
-              >
-                <rect width="64" height="64" fill="#1E1B24" />
-                <g transform="rotate(-7 32 32)">
-                  <rect x="13" y="13" width="42" height="42" rx="9" fill="#FF4F2B" />
-                  <rect x="10" y="10" width="42" height="42" rx="9" fill="#FFFFFF" />
-                  <rect x="14" y="14" width="16" height="16" rx="3" fill="#FF2E63" />
-                  <rect x="32" y="14" width="16" height="16" rx="3" fill="#FFE600" />
-                  <rect x="14" y="32" width="16" height="16" rx="3" fill="#00D2FF" />
-                  <rect x="32" y="32" width="16" height="16" rx="3" fill="#1E1B24" />
-                  <path d="M36 44 L44 36" stroke="#FFE600" strokeWidth="4" strokeLinecap="round" />
-                  <circle
-                    cx="31"
-                    cy="31"
-                    r="4.5"
-                    fill="#FFFFFF"
-                    stroke="#1E1B24"
-                    strokeWidth="2.5"
-                  />
-                </g>
-              </svg>
-            )}
+          <div className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-lg zine-box-sm overflow-hidden select-none -rotate-3 transition-transform hover:rotate-0">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 64 64"
+              className="w-full h-full block"
+              aria-hidden="true"
+            >
+              <rect width="64" height="64" fill="#18181B" />
+              <g transform="rotate(-6 32 32)">
+                <rect x="13" y="13" width="42" height="42" rx="8" fill="#FF3E7F" />
+                <rect x="10" y="10" width="42" height="42" rx="8" fill="#FFFFFF" />
+                <rect x="14" y="14" width="16" height="16" rx="3" fill="#FF3E7F" />
+                <rect x="32" y="14" width="16" height="16" rx="3" fill="#FFD600" />
+                <rect x="14" y="32" width="16" height="16" rx="3" fill="#38BDF8" />
+                <rect x="32" y="32" width="16" height="16" rx="3" fill="#18181B" />
+                <path d="M36 44 L44 36" stroke="#FFD600" strokeWidth="4" strokeLinecap="round" />
+                <circle
+                  cx="31"
+                  cy="31"
+                  r="4.5"
+                  fill="#FFFFFF"
+                  stroke="#18181B"
+                  strokeWidth="2.5"
+                />
+              </g>
+            </svg>
           </div>
+
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h1 className="text-lg sm:text-2xl font-black tracking-tight leading-none">
+              <h1 className="font-display text-xl sm:text-[26px] leading-none tracking-tight text-zinc-950 drop-shadow-[1.5px_1.5px_0px_#FFD600]">
                 {ui.appTitle}
               </h1>
+              <span className="inline-block -rotate-3 px-1.5 py-0.5 rounded text-[11px] sm:text-xs leading-none issue-sticker">
+                4×4
+              </span>
               {puzzle && playType !== 'endless' && (
-                <span className="text-[11px] font-black px-2 py-0.5 issue-pill">
+                <span className="font-mono text-[10px] sm:text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-zinc-950 text-[#FFD600] border border-zinc-950 leading-none">
                   {formatIssueLabel(puzzle.date, lang)}
                 </span>
               )}
               {playType === 'endless' && (
-                <span className="text-[11px] font-black px-1.5 py-0.5 bg-[#A3E635] text-zinc-950 border-2 border-zinc-950 rounded">
-                  {ui.endlessBadge}
+                <span className="font-mono text-[10px] sm:text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-[#A3E635] text-zinc-950 border-2 border-zinc-950 leading-none">
+                  ∞ {ui.endlessBadge}
                 </span>
               )}
             </div>
-            <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-              {ui.appSubtitle}
+            <p className="text-[11px] sm:text-xs font-black text-zinc-600 truncate mt-1 flex items-center gap-1">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#FF3E7F] shrink-0" />
+              <span className="truncate">{ui.appSubtitle}</span>
             </p>
           </div>
         </div>
 
-        {/* 右侧图标栏 */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* 右侧漫画实体键帽工具栏 */}
+        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
           <button
             type="button"
             onClick={onOpenHelp}
             title={ui.helpTitle}
-            className="p-2 rounded-lg bg-white zine-btn"
+            className="p-2 rounded-lg bg-[#FFD600] text-zinc-950 zine-btn"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
@@ -155,7 +139,7 @@ export function Header({
             type="button"
             onClick={onOpenStats}
             title={lang === 'en' ? 'Stats & History' : '统计与历史'}
-            className="p-2 rounded-lg bg-white zine-btn"
+            className="p-2 rounded-lg bg-[#E0F2FE] text-zinc-950 zine-btn"
           >
             <BarChart3 className="w-4 h-4" />
           </button>
@@ -163,7 +147,7 @@ export function Header({
             type="button"
             onClick={onOpenAchievements}
             title={lang === 'en' ? 'Achievements' : '成就'}
-            className="p-2 rounded-lg bg-white zine-btn"
+            className="p-2 rounded-lg bg-[#F3E8FF] text-zinc-950 zine-btn"
           >
             <Trophy className="w-4 h-4" />
           </button>
@@ -181,7 +165,7 @@ export function Header({
             }
             aria-pressed={soundEnabled}
             className={`p-2 rounded-lg zine-btn ${
-              soundEnabled ? 'bg-white text-zinc-900' : 'bg-white text-zinc-400'
+              soundEnabled ? 'bg-[#FFFDF8] text-zinc-950' : 'bg-zinc-200 text-zinc-500'
             }`}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -190,72 +174,72 @@ export function Header({
             type="button"
             onClick={onOpenSettings}
             title={ui.settingsTitle}
-            className="p-2 rounded-lg bg-white zine-btn"
+            className="p-2 rounded-lg bg-zinc-950 text-white zine-btn"
           >
             <Settings className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* 第二行：单行稳定控制条（切换模式或主题不折行） */}
-      <div className="flex items-center justify-between gap-1.5 header-control-strip overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
-          {/* 直接可见的模式分段按钮：角色声优 / 番剧暗线（累计 3 天后浮现标签乱斗） */}
-          <div
-            role="tablist"
-            aria-label={lang === 'en' ? 'Game mode' : '游戏模式'}
-            className="inline-flex items-center mode-tabs-wrap gap-0.5 shrink-0"
-          >
-            {visibleModes.map((item) => {
-              const isCurrent = item.id === mode;
-              const mt = getModeText(item.id, lang);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isCurrent}
-                  title={mt.tagline}
-                  onClick={() => onChangeMode(item.id)}
-                  className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-black whitespace-nowrap transition-all ${
-                    isCurrent ? 'mode-tab-active' : 'mode-tab-idle'
-                  }`}
-                >
-                  {mt.title}
-                </button>
-              );
-            })}
-          </div>
+      {/* 第二行：去白框套娃的实体贴纸模式卡 + 刊号选关条（单行不折行） */}
+      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div
+          role="tablist"
+          aria-label={lang === 'en' ? 'Game mode' : '游戏模式'}
+          className="flex items-center gap-1.5 flex-nowrap shrink-0"
+        >
+          {visibleModes.map((item) => {
+            const isCurrent = item.id === mode;
+            const mt = getModeText(item.id, lang);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isCurrent}
+                title={mt.tagline}
+                onClick={() => onChangeMode(item.id)}
+                className={`px-2.5 sm:px-3 py-1.5 text-xs whitespace-nowrap mode-sticker ${
+                  isCurrent ? 'mode-sticker-active' : 'mode-sticker-idle'
+                }`}
+              >
+                {mt.title}
+              </button>
+            );
+          })}
+        </div>
 
+        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
           <button
             type="button"
             onClick={onSelectDaily}
-            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black whitespace-nowrap shrink-0 ${
-              playType === 'daily' ? 'pill-btn-daily-active' : 'pill-btn'
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-black whitespace-nowrap ${
+              playType === 'daily' ? 'stage-pill-daily' : 'stage-pill'
             }`}
           >
-            {ui.dailyBtn}
-            <span className="hidden sm:inline opacity-75 font-bold">{today.slice(5)}</span>
+            <span>{ui.dailyBtn}</span>
+            <span className="hidden sm:inline font-mono text-[11px] opacity-85">{shortToday}</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenArchive}
-            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black whitespace-nowrap shrink-0 ${
-              playType === 'archive' ? 'pill-btn-archive-active' : 'pill-btn'
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-black whitespace-nowrap ${
+              playType === 'archive' ? 'stage-pill-archive' : 'stage-pill'
             }`}
           >
             <Calendar className="w-3.5 h-3.5 shrink-0" />
-            {playType === 'archive' ? selectedDate.slice(5) : ui.archiveBtn}
+            <span className={playType === 'archive' ? 'font-mono text-[11px]' : ''}>
+              {playType === 'archive' ? shortSelected : ui.archiveBtn}
+            </span>
           </button>
 
-          {/* 隐藏彩蛋：仅在浏览器累计保存满 7 天游玩记录后悄然浮现 */}
           {endlessUnlocked && (
             <button
               type="button"
               onClick={onStartEndless}
-              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-black whitespace-nowrap shrink-0 ${
-                playType === 'endless' ? 'pill-btn-endless-active' : 'pill-btn'
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-black whitespace-nowrap ${
+                playType === 'endless' ? 'stage-pill-endless' : 'stage-pill'
               }`}
             >
               {playType === 'endless' ? (
@@ -263,7 +247,7 @@ export function Header({
               ) : (
                 <InfinityIcon className="w-3.5 h-3.5 shrink-0" />
               )}
-              {playType === 'endless' ? ui.endlessNextBtn : ui.endlessBtn}
+              <span>{playType === 'endless' ? ui.endlessNextBtn : ui.endlessBtn}</span>
             </button>
           )}
         </div>

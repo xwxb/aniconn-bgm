@@ -1,3 +1,4 @@
+import { APP_VERSION, CHANGELOG_RELEASES } from '../utils/changelog';
 import {
   Check,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   Eye,
   Globe,
   HelpCircle,
+  Sparkles,
   Infinity as InfinityIcon,
   RotateCcw,
   Trophy,
@@ -681,6 +683,7 @@ export function SettingsModal({
   onExportSave,
   onImportSave,
   onOpenHelp,
+  onOpenChangelog,
   onClose,
 }: {
   lang: Lang;
@@ -697,6 +700,7 @@ export function SettingsModal({
   onExportSave: () => string;
   onImportSave: (raw: string) => { ok: boolean; message: string };
   onOpenHelp: () => void;
+  onOpenChangelog: () => void;
   onClose: () => void;
 }) {
   const ui = getUI(lang);
@@ -787,6 +791,18 @@ export function SettingsModal({
             <span className="inline-flex items-center gap-2">
               <HelpCircle className="w-4 h-4 text-[#FF5C8D]" />
               {ui.openTutorialBtn}
+            </span>
+            <ChevronRight className="w-4 h-4 text-zinc-400" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenChangelog}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black hover:bg-zinc-50 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#FFD600]" />
+              {lang === 'en' ? `What's New (v${APP_VERSION})` : `更新日志（v${APP_VERSION}）`}
             </span>
             <ChevronRight className="w-4 h-4 text-zinc-400" />
           </button>
@@ -955,6 +971,98 @@ export function HelpModal({ lang, onClose }: { lang: Lang; onClose: () => void }
           className="w-full py-2.5 rounded-xl text-xs sm:text-sm bg-[#FF5C8D] text-zinc-950 zine-btn"
         >
           {ui.startPlayingBtn}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
+/**
+ * 6. 版本更新日志 & 社区致谢弹窗
+ */
+export function ChangelogModal({
+  lang,
+  onClose,
+}: {
+  lang: Lang;
+  onClose: () => void;
+}) {
+  return (
+    <ModalShell
+      title={lang === 'en' ? `What's New · v${APP_VERSION}` : `更新日志 · v${APP_VERSION}`}
+      onClose={onClose}
+    >
+      <div className="space-y-4">
+        {CHANGELOG_RELEASES.map((rel, rIdx) => {
+          const content = lang === 'en' ? rel.en : rel.zh;
+          const isLatest = rIdx === 0;
+          return (
+            <div
+              key={rel.version}
+              className={`rounded-xl border-2 border-zinc-950 dark:border-zinc-700 p-3.5 ${
+                isLatest ? 'bg-white dark:bg-zinc-900' : 'bg-zinc-50 dark:bg-zinc-900/60'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border-2 border-zinc-950 text-xs font-black ${
+                    isLatest
+                      ? 'bg-[#FFD600] text-zinc-950'
+                      : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100'
+                  }`}
+                >
+                  v{rel.version}
+                </span>
+                <span className="text-[11px] font-mono font-bold text-zinc-400">{rel.date}</span>
+              </div>
+
+              <ul className="space-y-2.5 text-xs leading-relaxed">
+                {content.items.map((item, idx) => (
+                  <li key={idx} className="space-y-0.5">
+                    <div className="font-black text-zinc-900 dark:text-zinc-100">
+                      · {item.title}
+                    </div>
+                    <p className="text-zinc-600 dark:text-zinc-300 font-medium pl-2.5">
+                      {item.body}
+                      {item.thanks && item.thanks.length > 0 && (
+                        <span className="ml-1.5 inline-flex flex-wrap gap-1 align-baseline">
+                          {item.thanks.map((name) => (
+                            <span
+                              key={name}
+                              className="inline-block px-1.5 py-0.2 rounded bg-pink-50 dark:bg-pink-950/50 text-[#FF5C8D] font-bold text-[11px]"
+                            >
+                              {lang === 'en' ? `thx ${name}` : `感谢 ${name}`}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+
+              {content.details && content.details.length > 0 && (
+                <details className="mt-3 pt-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <summary className="cursor-pointer font-black select-none hover:text-zinc-900 dark:hover:text-zinc-200">
+                    {lang === 'en' ? 'Algorithm details' : '展开算法与配置细节'}
+                  </summary>
+                  <ul className="mt-1.5 space-y-1 pl-3 list-disc font-medium">
+                    {content.details.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-2.5 rounded-xl bg-zinc-950 dark:bg-[#FFD600] text-white dark:text-zinc-950 text-xs font-black zine-btn"
+        >
+          {lang === 'en' ? 'Got it!' : '知道了，开玩！'}
         </button>
       </div>
     </ModalShell>

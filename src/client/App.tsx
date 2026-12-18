@@ -12,6 +12,7 @@ import { Header } from './components/Header';
 import {
   AchievementsModal,
   ArchiveModal,
+  ChangelogModal,
   HelpModal,
   PreviewModal,
   ResultModal,
@@ -19,6 +20,7 @@ import {
   StatsModal,
 } from './components/Modals';
 import { useGameState } from './hooks/useGameState';
+import { APP_VERSION, hasSeenLatestChangelog, markChangelogSeen } from './utils/changelog';
 import { detectInitialLang, getUI, persistLang, type Lang } from './utils/i18n';
 import { persistSoundEnabled, readSoundEnabled } from './utils/sound';
 
@@ -116,6 +118,9 @@ export function App() {
   const [openStats, setOpenStats] = useState<boolean>(false);
   const [openAchievements, setOpenAchievements] = useState<boolean>(false);
   const [openSettings, setOpenSettings] = useState<boolean>(false);
+  const [openChangelog, setOpenChangelog] = useState<boolean>(
+    () => hasSeenTutorial() && !hasSeenLatestChangelog(),
+  );
 
   const game = useGameState(puzzle, showCharSource, lang);
 
@@ -209,7 +214,8 @@ export function App() {
     openResult ||
     openStats ||
     openAchievements ||
-    openSettings;
+    openSettings ||
+    openChangelog;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -403,7 +409,14 @@ export function App() {
         >
           {ui.footerSite}
         </a>{' '}
-        · {ui.footerSuffix}
+        · {ui.footerSuffix} ·{' '}
+        <button
+          type="button"
+          onClick={() => setOpenChangelog(true)}
+          className="underline decoration-2 decoration-[#FFD600] hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {lang === 'en' ? `v${APP_VERSION} Changelog` : `v${APP_VERSION} 更新日志`}
+        </button>
       </footer>
 
       {previewTile && (
@@ -469,6 +482,10 @@ export function App() {
             setOpenSettings(false);
             setOpenHelp(true);
           }}
+          onOpenChangelog={() => {
+            setOpenSettings(false);
+            setOpenChangelog(true);
+          }}
           onClose={() => setOpenSettings(false)}
         />
       )}
@@ -492,11 +509,22 @@ export function App() {
         />
       )}
 
+      {openChangelog && (
+        <ChangelogModal
+          lang={lang}
+          onClose={() => {
+            markChangelogSeen();
+            setOpenChangelog(false);
+          }}
+        />
+      )}
+
       {openHelp && (
         <HelpModal
           lang={lang}
           onClose={() => {
             markTutorialSeen();
+            markChangelogSeen();
             setOpenHelp(false);
           }}
         />

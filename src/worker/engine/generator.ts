@@ -23,7 +23,9 @@ import {
   ACTIVE_ANIME_ALGORITHM,
   EXCLUSIVE_TAG_PAIRS,
   getAnimeMaxAttempts,
+  pickAnimeRankWindow,
   selectAnimeRuleSet,
+  selectCharacterCast,
 } from './algorithms';
 import {
   ENSEMBLE_POOL,
@@ -196,11 +198,11 @@ export async function generatePuzzle(input: GeneratePuzzleInput): Promise<Puzzle
   try {
     let groups: PuzzleGroup[];
     if (input.mode === 'anime') {
-      groups = await generateAnimeGroups(input.seed, input.bgmClient);
+      groups = await generateAnimeGroups(input.date, input.seed, input.bgmClient);
     } else if (input.mode === 'tag-blitz') {
       groups = await generateTagBlitzGroups(input.seed, input.bgmClient);
     } else {
-      groups = await generateCharacterGroups(input.seed, input.bgmClient);
+      groups = await generateCharacterGroups(input.date, input.seed, input.bgmClient);
     }
 
     const rng = createPrng(`shuffle:${input.seed}`);
@@ -242,22 +244,24 @@ async function assembleAnimeGroupsFromRules(
   // 并行拉取 4 个规则的候选池
   const pools = await Promise.all(
     selectedRules.map(async (rule, idx) => {
-      const offset = Math.floor(rng() * 3) * 4;
+      const win = pickAnimeRankWindow(idx, rng, rule);
       let list = await bgmClient.searchAnimeSubjects({
         tags: rule.tags,
         airDate: rule.airDate,
         rating: rule.rating,
-        rankMax: rule.rankMax ?? 1500,
-        limit: 35,
-        offset,
+        rankMin: win.rankMin,
+        rankMax: win.rankMax,
+        limit: 40,
+        offset: win.offset,
       });
-      if (list.length < 10 && offset > 0) {
+      if (list.length < 10 && (win.offset > 0 || win.rankMin > 1)) {
         list = await bgmClient.searchAnimeSubjects({
           tags: rule.tags,
           airDate: rule.airDate,
           rating: rule.rating,
-          rankMax: (rule.rankMax ?? 1500) + 500,
-          limit: 35,
+          rankMin: 1,
+          rankMax: Math.max(rule.rankMax ?? 10000, 10000),
+          limit: 40,
           offset: 0,
         });
       }
@@ -402,10 +406,10 @@ async function assembleAnimeGroupsFromRules(
 /**
  * 主打模式：番剧暗线（规则抽取策略已抽离至 ./algorithms.ts，支持多版本切换）
  */
-async function generateAnimeGroups(seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
+async function generateAnimeGroups(date: string, seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
   const maxAttempts = getAnimeMaxAttempts(ACTIVE_ANIME_ALGORITHM);
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const rules = selectAnimeRuleSet(seed, attempt, ACTIVE_ANIME_ALGORITHM);
+    const rules = selectAnimeRuleSet(date, seed, attempt, ACTIVE_ANIME_ALGORITHM);
     if (!rules) continue;
 
     try {
@@ -461,28 +465,37 @@ const SEIYUU_FLAVOR_HARD = [
 /**
  * 默认模式：角色与声优连线
  */
-async function generateCharacterGroups(seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
-  for (let attempt = 0; attempt < 4; attempt++) {
+async function generateCharacterGroups(date: string, seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
+  const isDailyDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && seed === date;
+  for (let attempt = 0; attempt < 6; attempt++) {
     const rng = createPrng(`char-rules:${seed}:try${attempt}`);
-    const ensemble: EnsembleEntry = seededSample(ENSEMBLE_POOL, 1, rng)[0];
+    let ensemble: EnsembleEntry;
+    let easySeiyuu: SeiyuuEntry;
+    let medSeiyuu: SeiyuuEntry;
+    let hardSeiyuu: SeiyuuEntry;
 
-    const easySeiyuu = seededSample(
-      SEIYUU_POOL.filter((s) => s.tier === 'easy'),
-      1,
-      rng,
-    )[0];
-    const medSeiyuu = seededSample(
-      SEIYUU_POOL.filter((s) => s.tier === 'medium' && s.id !== easySeiyuu.id),
-      1,
-      rng,
-    )[0];
-    const hardSeiyuu = seededSample(
-      SEIYUU_POOL.filter(
-        (s) => s.tier === 'hard' && s.id !== easySeiyuu.id && s.id !== medSeiyuu.id,
-      ),
-      1,
-      rng,
-    )[0];
+    if (isDailyDate) {
+      ({ ensemble, easySeiyuu, medSeiyuu, hardSeiyuu } = selectCharacterCast(date, attempt));
+    } else {
+      ensemble = seededSample(ENSEMBLE_POOL, 1, rng)[0];
+      easySeiyuu = seededSample(
+        SEIYUU_POOL.filter((s) => s.tier === 'easy'),
+        1,
+        rng,
+      )[0];
+      medSeiyuu = seededSample(
+        SEIYUU_POOL.filter((s) => s.tier === 'medium' && s.id !== easySeiyuu.id),
+        1,
+        rng,
+      )[0];
+      hardSeiyuu = seededSample(
+        SEIYUU_POOL.filter(
+          (s) => s.tier === 'hard' && s.id !== easySeiyuu.id && s.id !== medSeiyuu.id,
+        ),
+        1,
+        rng,
+      )[0];
+    }
 
     try {
       const [ensembleChars, s1Chars, s2Chars, s3Chars] = await Promise.all([

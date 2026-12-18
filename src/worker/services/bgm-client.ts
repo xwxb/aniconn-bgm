@@ -211,15 +211,20 @@ export class BgmClient {
     tags?: string[];
     airDate?: string[];
     rating?: string[];
+    rankMin?: number;
     rankMax?: number;
     limit?: number;
     offset?: number;
   }): Promise<BgmSubject[]> {
     const limit = params.limit ?? 30;
     const offset = params.offset ?? 0;
+    const rankFilter = [
+      params.rankMin && params.rankMin > 1 ? `>=${params.rankMin}` : '>0',
+      `<=${params.rankMax ?? 10000}`,
+    ];
     const filter: Record<string, unknown> = {
       type: [2],
-      rank: ['>0', `<=${params.rankMax ?? 1500}`],
+      rank: rankFilter,
       nsfw: false,
     };
     if (params.tags && params.tags.length > 0) {

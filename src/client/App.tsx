@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   TAG_BLITZ_UNLOCK_DAYS,
@@ -20,7 +20,7 @@ import {
   StatsModal,
 } from './components/Modals';
 import { useGameState } from './hooks/useGameState';
-import { detectInitialLang, getModeText, getUI, persistLang, type Lang } from './utils/i18n';
+import { detectInitialLang, getUI, persistLang, type Lang } from './utils/i18n';
 import { persistSoundEnabled, readSoundEnabled } from './utils/sound';
 
 interface MetaResponse {
@@ -48,11 +48,11 @@ function markTutorialSeen(): void {
   }
 }
 
-function readInitialModeState(): { mode: GameMode; isFirstVisit: boolean } {
+function readInitialMode(): GameMode {
   try {
     const saved = localStorage.getItem(LAST_MODE_STORAGE_KEY);
     if (saved === 'character' || saved === 'anime') {
-      return { mode: saved, isFirstVisit: false };
+      return saved;
     }
     if (saved === 'tag-blitz') {
       const rawStats = localStorage.getItem('bgm_conn_stats_v2');
@@ -66,15 +66,15 @@ function readInitialModeState(): { mode: GameMode; isFirstVisit: boolean } {
           (Array.isArray(parsed.unlockedAchievements) &&
             parsed.unlockedAchievements.includes('days-3'));
         if (unlocked) {
-          return { mode: 'tag-blitz', isFirstVisit: false };
+          return 'tag-blitz';
         }
       }
-      return { mode: 'character', isFirstVisit: false };
+      return 'character';
     }
   } catch {
     // ignore storage errors
   }
-  return { mode: 'character', isFirstVisit: true };
+  return 'character';
 }
 
 function persistLastMode(nextMode: GameMode): void {
@@ -101,9 +101,7 @@ export function App() {
 
   const [today, setToday] = useState<string>(() => getLocalChinaDateFallback());
   const [archiveDates, setArchiveDates] = useState<string[]>([]);
-  const [initialModeState] = useState(() => readInitialModeState());
-  const [mode, setMode] = useState<GameMode>(initialModeState.mode);
-  const [showModeGuide, setShowModeGuide] = useState<boolean>(initialModeState.isFirstVisit);
+  const [mode, setMode] = useState<GameMode>(() => readInitialMode());
   const [playType, setPlayType] = useState<PlayType>('daily');
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalChinaDateFallback());
   const [endlessNonce, setEndlessNonce] = useState<string>('');
@@ -258,15 +256,9 @@ export function App() {
     if (nextMode === 'tag-blitz' && !game.tagBlitzUnlocked) return;
     setMode(nextMode);
     persistLastMode(nextMode);
-    setShowModeGuide(false);
     if (playType === 'endless') {
       setEndlessNonce(Math.random().toString(36).slice(2, 10));
     }
-  };
-
-  const handleDismissModeGuide = () => {
-    persistLastMode(mode);
-    setShowModeGuide(false);
   };
 
   const handleSelectDaily = () => {
@@ -287,9 +279,6 @@ export function App() {
   const handleToggleLang = () => {
     setLang((prev) => (prev === 'zh' ? 'en' : 'zh'));
   };
-
-  const charModeText = getModeText('character', lang);
-  const animeModeText = getModeText('anime', lang);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -319,66 +308,6 @@ export function App() {
         onOpenAchievements={() => setOpenAchievements(true)}
         onOpenSettings={() => setOpenSettings(true)}
       />
-
-      {showModeGuide && (
-        <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 mb-2 animate-pop-in">
-          <div className="p-2.5 sm:p-3 rounded-xl bg-[#FFFDF5] dark:bg-zinc-900 zine-box-sm">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-black text-zinc-800 dark:text-zinc-100">
-                {lang === 'en'
-                  ? 'Pick a mode to start (switch anytime above)'
-                  : '今天想先猜哪边？（随时可在上方切换，下次自动记住）'}
-              </span>
-              <button
-                type="button"
-                onClick={handleDismissModeGuide}
-                aria-label={lang === 'en' ? 'Dismiss' : '关闭引导'}
-                className="p-1 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-500"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleChangeMode('character')}
-                className={`text-left p-2.5 rounded-lg border-2 border-zinc-950 dark:border-zinc-200 transition-transform active:translate-y-[1px] ${
-                  mode === 'character'
-                    ? 'bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
-                    : 'bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700'
-                }`}
-              >
-                <div className="text-xs sm:text-sm font-black">{charModeText.title}</div>
-                <div
-                  className={`text-[11px] font-bold mt-0.5 ${
-                    mode === 'character' ? 'text-zinc-900/80' : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {charModeText.tagline}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleChangeMode('anime')}
-                className={`text-left p-2.5 rounded-lg border-2 border-zinc-950 dark:border-zinc-200 transition-transform active:translate-y-[1px] ${
-                  mode === 'anime'
-                    ? 'bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
-                    : 'bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700'
-                }`}
-              >
-                <div className="text-xs sm:text-sm font-black">{animeModeText.title}</div>
-                <div
-                  className={`text-[11px] font-bold mt-0.5 ${
-                    mode === 'anime' ? 'text-zinc-900/80' : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {animeModeText.tagline}
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {game.toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-md flex justify-center">

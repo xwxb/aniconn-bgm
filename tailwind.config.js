@@ -16,10 +16,10 @@ export default {
         ],
         display: [
           '"Archivo Black"',
-          '"Dela Gothic One"',
+          '"Smiley Sans Oblique"',
+          '"Noto Sans SC"',
           '"PingFang SC"',
           '"Hiragino Sans GB"',
-          '"Noto Sans SC"',
           'sans-serif',
         ],
         mono: [

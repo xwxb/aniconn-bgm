@@ -20,11 +20,14 @@ import {
 import { buildFallbackPuzzle } from './fallback';
 import { createPrng, getPuzzleNumber, seededSample, seededShuffle } from './prng';
 import {
-  CREATOR_RULES,
+  ACTIVE_ANIME_ALGORITHM,
+  EXCLUSIVE_TAG_PAIRS,
+  getAnimeMaxAttempts,
+  selectAnimeRuleSet,
+} from './algorithms';
+import {
   ENSEMBLE_POOL,
-  ERA_AND_SOURCE_RULES,
   SEIYUU_POOL,
-  STUDIO_RULES,
   THEME_TAG_RULES,
   type AnimeRule,
   type EnsembleEntry,
@@ -397,39 +400,22 @@ async function assembleAnimeGroupsFromRules(
 }
 
 /**
- * 主打模式：番剧暗线（制作公司 + 特色社区Tag + 年代/原作 + 名监督/评分殿堂）
+ * 主打模式：番剧暗线（规则抽取策略已抽离至 ./algorithms.ts，支持多版本切换）
  */
 async function generateAnimeGroups(seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const rng = createPrng(`anime-rules:${seed}:try${attempt}`);
-    const r0 = seededSample(STUDIO_RULES, 1, rng)[0];
-    const r1 = seededSample(THEME_TAG_RULES, 1, rng)[0];
-    const r2 = seededSample(ERA_AND_SOURCE_RULES, 1, rng)[0];
-    const r3 = seededSample(CREATOR_RULES, 1, rng)[0];
-
-    if (
-      (r0.id === 'studio-shaft' && r3.id === 'creator-shinbo') ||
-      (r0.id === 'studio-trigger' && r3.id === 'creator-imaishi')
-    ) {
-      continue;
-    }
+  const maxAttempts = getAnimeMaxAttempts(ACTIVE_ANIME_ALGORITHM);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const rules = selectAnimeRuleSet(seed, attempt, ACTIVE_ANIME_ALGORITHM);
+    if (!rules) continue;
 
     try {
-      return await assembleAnimeGroupsFromRules([r0, r1, r2, r3], `${seed}:try${attempt}`, bgmClient);
+      return await assembleAnimeGroupsFromRules(rules, `${ACTIVE_ANIME_ALGORITHM}:${seed}:try${attempt}`, bgmClient);
     } catch {
       continue;
     }
   }
-  throw new Error('Exhausted anime rule attempts');
+  throw new Error(`Exhausted anime rule attempts (${ACTIVE_ANIME_ALGORITHM})`);
 }
-
-const EXCLUSIVE_TAG_PAIRS: ReadonlyArray<[string, string]> = [
-  ['tag-music', 'tag-band'],
-  ['tag-game', 'tag-galgame'],
-  ['tag-mystery', 'tag-suspense'],
-  ['tag-scifi', 'tag-cyberpunk'],
-  ['tag-scifi', 'tag-mecha'],
-];
 
 /**
  * 休闲模式：标签乱斗（纯 Bangumi 特色 Tag，经互斥过滤 + 唯一解验题）

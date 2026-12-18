@@ -1,7 +1,6 @@
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  TAG_BLITZ_UNLOCK_DAYS,
   type GameMode,
   type PlayType,
   type PuzzleResponse,
@@ -54,23 +53,7 @@ function readInitialMode(): GameMode {
     if (saved === 'character' || saved === 'anime') {
       return saved;
     }
-    if (saved === 'tag-blitz') {
-      const rawStats = localStorage.getItem('bgm_conn_stats_v2');
-      if (rawStats) {
-        const parsed = JSON.parse(rawStats) as {
-          playedDays?: string[];
-          unlockedAchievements?: string[];
-        };
-        const unlocked =
-          (Array.isArray(parsed.playedDays) && parsed.playedDays.length >= TAG_BLITZ_UNLOCK_DAYS) ||
-          (Array.isArray(parsed.unlockedAchievements) &&
-            parsed.unlockedAchievements.includes('days-3'));
-        if (unlocked) {
-          return 'tag-blitz';
-        }
-      }
-      return 'character';
-    }
+
   } catch {
     // ignore storage errors
   }
@@ -137,11 +120,11 @@ export function App() {
   const game = useGameState(puzzle, showCharSource, lang);
 
   useEffect(() => {
-    if (mode === 'tag-blitz' && !game.tagBlitzUnlocked) {
+    if (mode === 'tag-blitz') {
       setMode('character');
       persistLastMode('character');
     }
-  }, [mode, game.tagBlitzUnlocked]);
+  }, [mode]);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
@@ -253,7 +236,7 @@ export function App() {
   }, [hasOpenModal, game.status, game.selectedIds.length, game.deselectAll, game.submitGuess]);
 
   const handleChangeMode = (nextMode: GameMode) => {
-    if (nextMode === 'tag-blitz' && !game.tagBlitzUnlocked) return;
+    if (nextMode === 'tag-blitz') return;
     setMode(nextMode);
     persistLastMode(nextMode);
     if (playType === 'endless') {
@@ -295,8 +278,8 @@ export function App() {
         selectedDate={selectedDate}
         today={today}
         puzzle={puzzle}
-        tagBlitzUnlocked={game.tagBlitzUnlocked}
-        endlessUnlocked={game.endlessUnlocked}
+        tagBlitzUnlocked={false}
+        endlessUnlocked={false}
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled((v) => !v)}
         onChangeMode={handleChangeMode}
@@ -459,7 +442,7 @@ export function App() {
           solvedLevels={game.solvedLevels}
           guessHistory={game.guessHistory}
           guessTileIds={game.guessTileIds}
-          endlessUnlocked={game.endlessUnlocked}
+          endlessUnlocked={false}
           shareText={game.shareText}
           onStartEndless={handleStartEndless}
           onShare={game.recordShare}

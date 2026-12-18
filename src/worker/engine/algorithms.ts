@@ -87,6 +87,7 @@ export const EXCLUSIVE_TAG_PAIRS: ReadonlyArray<[string, string]> = [
   ['tag-romance', 'tag-youth'],
   ['tag-school', 'tag-youth'],
   ['tag-tearjerker', 'tag-depressing'],
+  ['tag-tearjerker', 'tag-healing'],
   ['tag-horror', 'tag-depressing'],
   // 跨维度互斥：制作公司与强绑定主创/题材
   ['studio-shaft', 'creator-shinbo'],

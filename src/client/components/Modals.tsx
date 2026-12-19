@@ -1111,38 +1111,30 @@ export function RulesFaqModal({
   const principles = isEn
     ? [
         {
-          title: 'Zero Cross-Group Traps',
-          body: 'Every tile strictly belongs to its own group only. Cross-group exclusion checks up to Top 10 community tags so a tile that obviously fits another group will not be used as a red herring.',
+          title: 'No Red Herrings',
+          body: 'Each card belongs strictly to its own group. We do not intentionally slip in trick cards that also fit another group.',
         },
         {
-          title: 'Transparent Tag & Tier Rules',
-          body: 'Groups 1–3 use Bangumi official meta_tags + Top 5 community tags (with an occasional studio or source rule). Group 4 (Purple) rotates creator tags, premiere year, pre-2000 classics, or 7/8 rating tiers—at most 1 per board.',
+          title: 'Clear Boundaries',
+          body: 'Most groups are built from well-known Bangumi tags. Harder themes like creator, premiere year, or rating tier only appear in the Purple slot—at most one per board.',
         },
         {
-          title: 'Franchise Dedup & 7-Day Cooldown',
-          body: 'Both Chinese and original Japanese titles (plus primary title prefixes) are checked so sequels, movies, or specials from the same franchise never appear together. Rules and casts rotate on a 7-day cooldown.',
-        },
-        {
-          title: 'No MVs / Shorts / CMs',
-          body: 'Non-mainline entries (MV, shorts, CM, PV, and "Other" platform) are filtered out via Bangumi metadata.',
+          title: 'No Same-Franchise Duplicates',
+          body: 'Sequels, movies, and specials from the same franchise will not appear together. MVs, shorts, and promos are filtered out, and pools rotate weekly.',
         },
       ]
     : [
         {
-          title: '严格零跨组陷阱（0 诱导）',
-          body: '每张牌只属于它自己的那一组，组外排斥放宽检查到 Bangumi 社区 Top 10 标签，不再故意塞「明明也符合另一组但判错」的红鲱鱼。',
+          title: '不放干扰项',
+          body: '每张牌只对应自己那一组，不会故意塞「明明也符合另一组但判错」的干扰牌。',
         },
         {
-          title: '透明口径与难度分层',
-          body: '前 3 组优先使用 Bangumi 官方 meta_tags 与社区高频 Top 5 公共标签（偶尔混入 1 条制作公司或原作载体）；第 4 组（紫色高难位）轮换主创关联、首播年份、2000 年前老番或 7/8 分整数档，每盘最多 1 条，不会同时撞「年份 + 主创」。',
+          title: '边界尽量清晰',
+          body: '前 3 组以 Bangumi 站内高赞公共标签为主；主创、首播年份、7/8 分档这类偏难的题只放在紫色压轴位，每盘最多 1 组，不会同时撞车。',
         },
         {
-          title: '同系列去重 + 7 天轮换冷却',
-          body: '同时比对中文名、日文原名与主标题前缀，避免同一系列的续作、剧场版或特别篇同场出现；规则池与声优/作品池按 7 天冷却轮换。',
-        },
-        {
-          title: '过滤非正片条目',
-          body: '通过 Bangumi 官方分类与 meta_tags 自动排除 MV、短片、CM、PV 等非正片条目。',
+          title: '同系列不同台',
+          body: '同一系列的续作、剧场版、特别篇不会出现在同一局里，也会自动筛掉 MV、短片和广告片，并按周轮换减少老熟人扎堆。',
         },
       ];
 
@@ -1150,15 +1142,11 @@ export function RulesFaqModal({
     ? [
         {
           q: 'Why does a show feel like it fits a tag, yet is not in that group?',
-          a: 'Tag membership strictly follows Bangumi official meta_tags + Top 5 community tags. If a specific entry looks clearly off, tap Feedback below to flag it.',
-        },
-        {
-          q: 'Why are rating / premiere-year groups hard?',
-          a: '8.0–8.99 tier is capped to Rank 1–800 well-known titles, and year/creator groups stay in Rank 1–3500/5000. They only appear in the Purple slot so you can deduce them by elimination.',
+          a: 'We only use the most prominent Bangumi tags and avoid ambiguous borderline picks. If you spot a clearly broken board—or have a better algorithm idea—feel free to share it via Feedback below.',
         },
         {
           q: 'Why does the leaderboard require a 7-day streak?',
-          a: 'Since there is no login and stats live locally, the 7-day gate prevents drive-by spam. Both daily and archive puzzles count.',
+          a: 'There is no login and progress is stored locally, so the 7-day threshold keeps casual spam out. Both daily and archive rounds count.',
         },
         {
           q: 'When do new puzzles roll out?',
@@ -1167,29 +1155,25 @@ export function RulesFaqModal({
       ]
     : [
         {
-          q: '为什么某部番我觉得也有这个标签，但不在那一组？',
-          a: '标签判定严格以 Bangumi 官方 meta_tags 与社区前 5 高频标签为准，且会避开同时命中多组的条目。如果遇到明显不合理的题面，欢迎直接点下方「反馈建议」。',
-        },
-        {
-          q: '为什么年份 / 评分 / 主创组有时会偏难？',
-          a: '8 分档限定在 Rank 1–800 的高人气名作，年份与主创限定在 Rank 1–3500/5000，且只放在紫色压轴位，先解开前 3 组后通常可以直接排除出来。',
+          q: '为什么某部番我觉得也沾边，但没分进那一组？',
+          a: '分组只认 Bangumi 站内最核心的高赞标签，系统也会主动避开同时沾好几个标签的模糊作品。如果遇到其他明显不合理的题面，或者你有更好的出题算法建议，欢迎点下方告诉我。',
         },
         {
           q: '排行榜为什么要求 7 天连胜？',
-          a: '本站免登录、存档保存在本地，设 7 天门槛主要是防止随手刷榜；每日一题和往期补题都会计入连胜与游玩天数。',
+          a: '免登录、存档保存在本地，设 7 天门槛主要是防止随手刷榜；每日一题和往期补题都会算进去。',
         },
         {
           q: '题库什么时候更新？',
-          a: '每天北京时间 00:00 自动切换新一天题库，支持回溯最近 14 天。',
+          a: '每天北京时间 00:00 切入新一天，支持回溯最近 14 天。',
         },
       ];
 
   return (
-    <ModalShell title={isEn ? 'Algorithm Rules & FAQ' : '出题原则 & 常见问题'} onClose={onClose}>
+    <ModalShell title={isEn ? 'Rules & FAQ' : '出题原则 & 常见问题'} onClose={onClose}>
       <div className="space-y-4 text-xs">
         <div className="space-y-2">
           <h3 className="text-[11px] font-black uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            {isEn ? 'How Puzzles Are Built' : '出题算法原则'}
+            {isEn ? 'Puzzle Principles' : '出题原则'}
           </h3>
           {principles.map((item) => (
             <div
@@ -1232,7 +1216,7 @@ export function RulesFaqModal({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs bg-[#A3E635] text-zinc-950 zine-btn"
             >
               <MessageSquarePlus className="w-3.5 h-3.5" />
-              {isEn ? 'Send Feedback' : '去提反馈建议'}
+              {isEn ? 'Send Feedback' : '提题面 / 算法建议'}
             </button>
           )}
           <button

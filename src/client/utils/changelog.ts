@@ -1,4 +1,5 @@
-export const APP_VERSION = '0.3';
+export const APP_VERSION = '0.3.1';
+const CHANGELOG_POPUP_VERSION = '0.3';
 
 const SEEN_VERSION_STORAGE_KEY = 'bgm_conn_seen_version';
 
@@ -116,7 +117,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
 
 export function hasSeenLatestChangelog(): boolean {
   try {
-    return localStorage.getItem(SEEN_VERSION_STORAGE_KEY) === APP_VERSION;
+    return localStorage.getItem(SEEN_VERSION_STORAGE_KEY) === CHANGELOG_POPUP_VERSION;
   } catch {
     return true;
   }
@@ -124,7 +125,7 @@ export function hasSeenLatestChangelog(): boolean {
 
 export function markChangelogSeen(): void {
   try {
-    localStorage.setItem(SEEN_VERSION_STORAGE_KEY, APP_VERSION);
+    localStorage.setItem(SEEN_VERSION_STORAGE_KEY, CHANGELOG_POPUP_VERSION);
   } catch {
     // ignore storage errors
   }

@@ -80,14 +80,16 @@ function buildKvKey(date: string, mode: GameMode): string {
   return `puzzle:${date}:${mode}`;
 }
 
+const WORKER_VERSION = '0.3.1';
+
 function getCacheControlHeader(
   playType: PlayType,
   puzzle: Pick<PuzzleResponse, 'isFallback' | 'isCustomOverride'>,
 ): string {
   if (playType === 'endless') return 'no-store';
-  if (puzzle.isCustomOverride) return 'public, max-age=3600';
-  if (puzzle.isFallback) return 'public, max-age=120';
-  return playType === 'archive' ? 'public, max-age=2592000' : 'public, max-age=86400';
+  if (puzzle.isFallback) return 'public, max-age=60';
+  if (puzzle.isCustomOverride) return 'public, max-age=300';
+  return playType === 'archive' ? 'public, max-age=3600' : 'public, max-age=300';
 }
 
 function createBgmClient(env: WorkerBindings): BgmClient {
@@ -167,6 +169,7 @@ async function tryFetchCustomOverride(
 app.get('/api/health', (c) => {
   return c.json({
     ok: true,
+    version: WORKER_VERSION,
     today: getChinaDateString(),
     hasToken: Boolean(c.env.BGM_ACCESS_TOKEN),
     hasKv: Boolean(c.env.PUZZLE_KV),
@@ -223,28 +226,7 @@ app.get('/api/puzzle', async (c) => {
     ? `${mode}-endless-${customSeed || crypto.randomUUID().slice(0, 8)}`
     : `${mode}-${targetDate}`;
 
-  // 一级缓存：Cloudflare 边缘缓存（仅针对每日一题与往期回溯；无限练习不缓存）
-  const cacheStorage =
-    typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }) : null;
-  const edgeCache = cacheStorage?.default;
-  const cacheKeyUrl = new URL(c.req.url);
-  cacheKeyUrl.search = `?mode=${mode}&date=${targetDate}`;
-  const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
-
-  if (!isEndless && edgeCache) {
-    const cached = await edgeCache.match(cacheKey);
-    if (cached) {
-      const hitHeaders = new Headers(cached.headers);
-      hitHeaders.set('X-BGM-Puzzle-Source', 'edge-cache');
-      return new Response(cached.body, {
-        status: cached.status,
-        statusText: cached.statusText,
-        headers: hitHeaders,
-      });
-    }
-  }
-
-  // 二级缓存：Cloudflare KV 全局持久化缓存（跨机房共享，且在 workers.dev 上同样生效）
+  // 唯一真相源缓存：Cloudflare KV 全局持久化缓存（跨机房共享，删 KV 即在 ~60s 内生效，不再被 24h edge-cache 锁死）
   if (!isEndless && c.env.PUZZLE_KV) {
     const kvCached = await readPuzzleFromKv(c.env.PUZZLE_KV, targetDate, mode);
     if (kvCached) {
@@ -252,12 +234,10 @@ app.get('/api/puzzle', async (c) => {
         kvCached.playType === playType
           ? kvCached
           : { ...kvCached, playType, id: `${kvCached.mode}:${playType}:${kvCached.seed}` };
-      const resp = c.json(normalized, 200, {
+      return c.json(normalized, 200, {
         'Cache-Control': getCacheControlHeader(playType, normalized),
         'X-BGM-Puzzle-Source': normalized.isCustomOverride ? 'kv-custom-override' : 'kv-cache',
       });
-      if (edgeCache) c.executionCtx.waitUntil(edgeCache.put(cacheKey, resp.clone()));
-      return resp;
     }
   }
 
@@ -265,15 +245,13 @@ app.get('/api/puzzle', async (c) => {
   if (!isEndless) {
     const override = await tryFetchCustomOverride(c.env.CUSTOM_OVERRIDE_URL, targetDate, mode);
     if (override) {
-      const resp = c.json(override, 200, {
-        'Cache-Control': getCacheControlHeader(playType, override),
-        'X-BGM-Puzzle-Source': 'custom-override',
-      });
       if (c.env.PUZZLE_KV) {
         c.executionCtx.waitUntil(writePuzzleToKv(c.env.PUZZLE_KV, targetDate, mode, override));
       }
-      if (edgeCache) c.executionCtx.waitUntil(edgeCache.put(cacheKey, resp.clone()));
-      return resp;
+      return c.json(override, 200, {
+        'Cache-Control': getCacheControlHeader(playType, override),
+        'X-BGM-Puzzle-Source': 'custom-override',
+      });
     }
   }
 
@@ -287,21 +265,14 @@ app.get('/api/puzzle', async (c) => {
     bgmClient,
   });
 
-  const response = c.json(puzzle, 200, {
+  if (!isEndless && c.env.PUZZLE_KV && !puzzle.isFallback) {
+    c.executionCtx.waitUntil(writePuzzleToKv(c.env.PUZZLE_KV, targetDate, mode, puzzle));
+  }
+
+  return c.json(puzzle, 200, {
     'Cache-Control': getCacheControlHeader(playType, puzzle),
     'X-BGM-Puzzle-Source': puzzle.isFallback ? 'fallback' : 'live-bangumi',
   });
-
-  if (!isEndless) {
-    if (c.env.PUZZLE_KV && !puzzle.isFallback) {
-      c.executionCtx.waitUntil(writePuzzleToKv(c.env.PUZZLE_KV, targetDate, mode, puzzle));
-    }
-    if (edgeCache) {
-      c.executionCtx.waitUntil(edgeCache.put(cacheKey, response.clone()));
-    }
-  }
-
-  return response;
 });
 
 /**
@@ -424,6 +395,63 @@ app.get('/api/feedback', async (c) => {
   }
   const items = await readFeedbackInbox(c.env.PUZZLE_KV);
   return c.json({ ok: true, count: items.length, items }, 200, { 'Cache-Control': 'no-store' });
+});
+
+/**
+ * 管理员按需强刷指定日期题库（需配置 ADMIN_TOKEN 鉴权）：
+ * POST /api/admin/refresh?mode=anime&date=2026-12-19
+ * 删除对应 KV 缓存并立即用当前算法重新生成写回。
+ */
+app.post('/api/admin/refresh', async (c) => {
+  const auth = checkAdminToken(c);
+  if (!auth.ok) {
+    return c.json({ ok: false, error: auth.error }, 403, { 'Cache-Control': 'no-store' });
+  }
+  const parsed = PuzzleQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    return c.json({ ok: false, error: '请求参数不合法', details: parsed.error.flatten() }, 400, {
+      'Cache-Control': 'no-store',
+    });
+  }
+  const { mode } = parsed.data;
+  const today = getChinaDateString();
+  const targetDate = parsed.data.date || today;
+  if (targetDate !== today && !isValidArchiveDate(targetDate, today, 30)) {
+    return c.json({ ok: false, error: '仅支持刷新今天及过去 30 天内的题目' }, 400, {
+      'Cache-Control': 'no-store',
+    });
+  }
+  const playType: PlayType = targetDate === today ? 'daily' : 'archive';
+  if (c.env.PUZZLE_KV) {
+    await c.env.PUZZLE_KV.delete(buildKvKey(targetDate, mode));
+  }
+  const bgmClient = createBgmClient(c.env);
+  const puzzle = await generatePuzzle({
+    date: targetDate,
+    mode,
+    playType,
+    seed: `${mode}-${targetDate}`,
+    bgmClient,
+  });
+  if (c.env.PUZZLE_KV && !puzzle.isFallback) {
+    await writePuzzleToKv(c.env.PUZZLE_KV, targetDate, mode, puzzle);
+  }
+  return c.json(
+    {
+      ok: true,
+      version: WORKER_VERSION,
+      date: targetDate,
+      mode,
+      isFallback: Boolean(puzzle.isFallback),
+      groups: puzzle.groups.map((g) => ({
+        level: g.level,
+        dimension: g.dimension,
+        category: g.category,
+      })),
+    },
+    200,
+    { 'Cache-Control': 'no-store' },
+  );
 });
 
 // 防止任何未匹配的 /api/* 路径落入静态资源回落返回 index.html

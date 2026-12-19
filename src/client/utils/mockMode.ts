@@ -20,6 +20,7 @@ const CHANGELOG_SEEN_KEY = 'bgm_conn_seen_version';
 
 export function isMockMode(): boolean {
   if (import.meta.env.VITE_MOCK === '1') return true;
+  if (!import.meta.env.DEV) return false;
   if (typeof window !== 'undefined') {
     try {
       const qs = new URLSearchParams(window.location.search);

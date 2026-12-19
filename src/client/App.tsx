@@ -341,18 +341,20 @@ export function App() {
         <span className="bg-[#38BDF8]" />
         <span className="bg-[#D8B4FE]" />
       </div>
-      <MockToolbar
-        currentMaxStreak={game.stats.maxStreak}
-        onImportSave={game.importSaveData}
-        onRevealAndOpenResult={() => {
-          if (game.status === 'playing') {
-            game.revealAll();
-          }
-          setOpenResult(true);
-        }}
-        onOpenLeaderboard={() => setOpenLeaderboard(true)}
-        onOpenFeedback={() => setOpenFeedback(true)}
-      />
+      {(import.meta.env.DEV || import.meta.env.VITE_MOCK === '1') && (
+        <MockToolbar
+          currentMaxStreak={game.stats.maxStreak}
+          onImportSave={game.importSaveData}
+          onRevealAndOpenResult={() => {
+            if (game.status === 'playing') {
+              game.revealAll();
+            }
+            setOpenResult(true);
+          }}
+          onOpenLeaderboard={() => setOpenLeaderboard(true)}
+          onOpenFeedback={() => setOpenFeedback(true)}
+        />
+      )}
       <Header
         lang={lang}
         mode={mode}

@@ -10,6 +10,7 @@ import { Board } from './components/Board';
 import { ConfettiBurst } from './components/ConfettiBurst';
 import { FeedbackModal, LeaderboardModal } from './components/CommunityModals';
 import { Header } from './components/Header';
+import { MockToolbar } from './components/MockToolbar';
 import {
   AchievementsModal,
   ArchiveModal,
@@ -282,6 +283,18 @@ export function App() {
         <span className="bg-[#38BDF8]" />
         <span className="bg-[#D8B4FE]" />
       </div>
+      <MockToolbar
+        currentMaxStreak={game.stats.maxStreak}
+        onImportSave={game.importSaveData}
+        onRevealAndOpenResult={() => {
+          if (game.status === 'playing') {
+            game.revealAll();
+          }
+          setOpenResult(true);
+        }}
+        onOpenLeaderboard={() => setOpenLeaderboard(true)}
+        onOpenFeedback={() => setOpenFeedback(true)}
+      />
       <Header
         lang={lang}
         mode={mode}

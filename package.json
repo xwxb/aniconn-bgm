@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
-    "test:live": "tsx scripts/test-live-generator.ts"
+    "test:live": "tsx scripts/test-live-generator.ts",
+    "build:preview": "node scripts/build-preview.mjs"
   },
   "dependencies": {
     "hono": "^4.6.14",

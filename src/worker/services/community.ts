@@ -399,14 +399,14 @@ export async function submitLeaderboardEntry(
   | { ok: false; status: 400 | 403 | 429 | 503; error: string }
 > {
   if (!kv) {
-    return { ok: false, status: 503, error: '当前服务端未绑定 KV 存储，暂不支持排行榜提交' };
+    return { ok: false, status: 503, error: '排行榜服务暂时不可用，请稍后再试' };
   }
 
   if (payload.maxStreak < LEADERBOARD_MIN_STREAK || payload.playedDays < LEADERBOARD_MIN_STREAK) {
     return {
       ok: false,
       status: 403,
-      error: `为防止广告刷榜，需连续完成至少 ${LEADERBOARD_MIN_STREAK} 天题目后才可上榜`,
+      error: `连胜并游玩满 ${LEADERBOARD_MIN_STREAK} 天后即可上榜`,
     };
   }
 
@@ -465,7 +465,7 @@ export async function submitFeedback(
   payload: z.infer<typeof FeedbackSubmitSchema>,
 ): Promise<{ ok: true; id: string } | { ok: false; status: 429 | 503; error: string }> {
   if (!kv) {
-    return { ok: false, status: 503, error: '当前服务端未绑定 KV 存储，暂无法提交反馈' };
+    return { ok: false, status: 503, error: '反馈服务暂时不可用，请稍后再试' };
   }
 
   // 频控：同一设备 60 秒内最多提交一条反馈

@@ -50,9 +50,7 @@ interface BoardProps {
   boardEffectTick: number;
   lostHeartIndex: number | null;
   showCharName: boolean;
-  showCharSource: boolean;
   onToggleCharName: () => void;
-  onToggleCharSource: () => void;
   onToggleSelect: (id: number) => void;
   onPreviewTile: (tile: TileItem) => void;
   onShuffle: () => void;
@@ -85,9 +83,7 @@ export function Board({
   boardEffectTick,
   lostHeartIndex,
   showCharName,
-  showCharSource,
   onToggleCharName,
-  onToggleCharSource,
   onToggleSelect,
   onPreviewTile,
   onShuffle,
@@ -106,7 +102,7 @@ export function Board({
       : puzzle.groups;
 
   const showName = puzzle.mode !== 'character' || showCharName;
-  const showSubText = puzzle.mode === 'character' && showCharSource;
+  const showSubText = false;
 
   // 当同时有多组卡片被高亮提示时，按组分配编号与颜色以防混淆
   const HINT_BADGE_COLORS = ['#FFD600', '#A3E635', '#38BDF8', '#D8B4FE'];
@@ -170,40 +166,60 @@ export function Board({
 
                 <p className={`text-xs font-bold mt-1 ${theme.descClass}`}>{gText.description}</p>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+                <div
+                  className={`grid gap-2 mt-3 ${
+                    puzzle.mode === 'character'
+                      ? 'grid-cols-2 sm:grid-cols-4'
+                      : 'grid-cols-1 sm:grid-cols-2'
+                  }`}
+                >
                   {group.items.map((item) => {
                     const itemName = getTileDisplayName(item, lang);
                     const itemSub = getTileSubText(item, lang);
+                    const isChar = puzzle.mode === 'character';
                     return (
                       <a
                         key={item.id}
                         href={item.bgmUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        title={itemName}
                         onClick={onBgmClick}
-                        className="group/link flex items-center gap-2 p-1.5 rounded-xl bg-white/95 hover:bg-white dark:bg-zinc-950/80 dark:hover:bg-zinc-900 border-2 border-zinc-950 dark:border-zinc-700 text-zinc-950 dark:text-zinc-100 transition-transform hover:-translate-y-0.5"
+                        className="group/link flex items-center gap-2.5 p-2 rounded-xl bg-white/95 hover:bg-white dark:bg-zinc-950/80 dark:hover:bg-zinc-900 border-2 border-zinc-950 dark:border-zinc-700 text-zinc-950 dark:text-zinc-100 transition-transform hover:-translate-y-0.5"
                       >
                         {item.imageUrl ? (
                           <img
                             src={item.imageUrl}
                             alt={itemName}
                             referrerPolicy="no-referrer"
-                            className={`w-9 h-9 rounded-lg object-cover border border-zinc-950 shrink-0 ${
-                              puzzle.mode === 'character' ? 'object-[50%_8%]' : 'object-center'
+                            className={`rounded-lg object-cover border border-zinc-950 shrink-0 ${
+                              isChar
+                                ? 'w-10 h-10 object-[50%_8%]'
+                                : 'w-11 h-14 object-center'
                             }`}
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-lg bg-zinc-900 text-white font-black text-xs flex items-center justify-center shrink-0">
+                          <div
+                            className={`rounded-lg bg-zinc-900 text-white font-black text-xs flex items-center justify-center shrink-0 ${
+                              isChar ? 'w-10 h-10' : 'w-11 h-14'
+                            }`}
+                          >
                             {itemName.slice(0, 1)}
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-black leading-tight truncate flex items-center gap-0.5 text-zinc-950 dark:text-zinc-100">
-                            <span className="truncate">{itemName}</span>
-                            <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover/link:opacity-100" />
-                          </p>
+                          <div className="flex items-start justify-between gap-1">
+                            <p
+                              className={`text-xs font-black leading-snug text-zinc-950 dark:text-zinc-100 ${
+                                isChar ? 'line-clamp-2' : 'line-clamp-2 sm:text-[13px]'
+                              }`}
+                            >
+                              {itemName}
+                            </p>
+                            <ExternalLink className="w-3 h-3 mt-0.5 shrink-0 opacity-50 group-hover/link:opacity-100" />
+                          </div>
                           {itemSub && (
-                            <p className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 truncate">
+                            <p className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
                               {itemSub}
                             </p>
                           )}
@@ -240,15 +256,6 @@ export function Board({
                   className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
                 />
                 <span>{ui.charNameLabel}</span>
-              </label>
-              <label className="inline-flex items-center gap-1 text-[11px] font-black text-zinc-600 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={showCharSource}
-                  onChange={onToggleCharSource}
-                  className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
-                />
-                <span>{ui.charSourceLabel}</span>
               </label>
             </div>
           )}

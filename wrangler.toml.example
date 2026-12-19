@@ -1,0 +1,19 @@
+# 复制为 wrangler.toml 并填入你自己的 PUZZLE_KV ID 即可运行 `npm run deploy`
+# 注意：wrangler.toml 已加入 .gitignore，请勿将真实 KV ID 或密钥提交到公开仓库
+
+name = "aniconn-bgm-api"
+main = "src/worker/index.ts"
+compatibility_date = "2026-01-01"
+
+# 若前后端分开部署（Pages + Worker），可保留或删除以下 [assets] 段
+[assets]
+directory = "./dist/client"
+binding = "ASSETS"
+
+[[kv_namespaces]]
+binding = "PUZZLE_KV"
+id = "REPLACE_WITH_YOUR_PUZZLE_KV_NAMESPACE_ID"
+
+[triggers]
+# 每日北京时间 23:50 定时预热次日题库
+crons = ["50 15 * * *"]

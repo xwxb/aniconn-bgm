@@ -53,10 +53,9 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         },
       ],
       details: [
-        '新增全局难度系数配置，后续可根据游玩反馈统一微调各模式手感。',
-        '番剧采用简单档（Rank 1–2000）与困难档（Rank 1–6000，含怀旧深水窗至 8000）两档抽样；跨组防歧义放宽校验至 Top 10 标签，并过滤官方 MV/短片条目。',
-        '角色与声优采用双射洗牌轮询 + 跨轮 7 天冷却。',
-        '难度投票完全自愿点击触发，无任何后台静默追踪。',
+        '番剧抽样：简单组取 Rank 1–2000，困难组取 Rank 1–6000（怀旧老番深水窗至 8000）。',
+        '防歧义与去重：正向归属看官方 meta_tags + 公共 Top 5 标签，跨组防冲突校验放宽至 Top 10；自动过滤官方 MV/短片条目与高相似片名续作。',
+        '防重复冷却：角色主角团与声优池按洗牌轮询抽取，跨轮保留 7 天冷却。',
       ],
     },
     en: {
@@ -87,10 +86,9 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         },
       ],
       details: [
-        'Added centralized difficulty config for tuning future balance.',
-        'Anime sampling now uses two tiers: easy (Rank 1–2000) and hard (Rank 1–6000, up to 8000 for nostalgic cuts), with Top-10 cross-group checks and MV/shorts filtering.',
-        'Ensembles and voice actors use bijective shuffled cycles with a 7-day boundary cooldown.',
-        'Difficulty voting is strictly opt-in on click with zero silent background tracking.',
+        'Anime sampling: easy groups draw from Rank 1–2000, hard groups from Rank 1–6000 (up to 8000 for nostalgic cuts).',
+        'Disambiguation & dedup: positive match uses official meta_tags + Top 5 tags, cross-group conflict checks cover Top 10; filters official MV/shorts and near-duplicate sequel titles.',
+        'Cooldown: ensembles and voice actors rotate via shuffled cycles with a 7-day cross-cycle cooldown.',
       ],
     },
   },

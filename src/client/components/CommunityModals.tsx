@@ -163,12 +163,9 @@ export function DifficultyVoteCard({
 
   return (
     <div className="mt-3 p-3 rounded-xl bg-white dark:bg-zinc-800/90 border-2 border-zinc-950 dark:border-zinc-700">
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="mb-2">
         <span className="text-xs font-black text-zinc-900 dark:text-zinc-100">
           {lang === 'en' ? 'How did this puzzle feel?' : '觉得今天这盘难度如何？'}
-        </span>
-        <span className="text-[10px] font-bold text-zinc-400">
-          {lang === 'en' ? 'Optional · anonymous' : '自愿投票 · 匿名统计'}
         </span>
       </div>
 
@@ -235,8 +232,8 @@ export function DifficultyVoteCard({
       {selectedVote && !hasKv && (
         <p className="mt-2 text-[10px] font-bold text-zinc-400 text-center">
           {lang === 'en'
-            ? 'Vote saved locally (server KV not bound).'
-            : '已记录你的手感反馈（当前环境未绑定云端 KV）。'}
+            ? 'Vote saved locally.'
+            : '已记录本次反馈'}
         </p>
       )}
     </div>
@@ -337,9 +334,12 @@ export function LeaderboardModal({
         {/* 榜单列表 */}
         <div className="rounded-xl bg-white dark:bg-zinc-800/80 border-2 border-zinc-950 dark:border-zinc-700 overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 bg-[#FFD600] text-zinc-950 border-b-2 border-zinc-950 text-[11px] font-black">
-            <span className="inline-flex items-center gap-1">
+            <span
+              className="inline-flex items-center gap-1"
+              title={lang === 'en' ? 'Ranked by max streak, then win rate' : '按最长连胜排序，同分按胜率排'}
+            >
               <Crown className="w-3.5 h-3.5" />
-              {lang === 'en' ? 'Top 50 · By Max Streak' : 'Top 50 · 按最长连胜排序'}
+              Top 50
             </span>
             {myRank && (
               <span className="px-1.5 py-0.5 rounded bg-zinc-950 text-[#FFD600] font-mono text-[10px]">
@@ -356,8 +356,8 @@ export function LeaderboardModal({
           ) : !hasKv ? (
             <p className="py-8 px-4 text-center text-xs font-bold text-zinc-500">
               {lang === 'en'
-                ? 'Leaderboard requires Cloudflare KV binding on the Worker.'
-                : '当前服务端尚未绑定 KV 存储，暂无法读取排行榜。'}
+                ? 'Leaderboard is temporarily unavailable.'
+                : '排行榜暂时不可用，请稍后再试'}
             </p>
           ) : entries.length === 0 ? (
             <p className="py-8 px-4 text-center text-xs font-bold text-zinc-500">
@@ -440,7 +440,7 @@ export function LeaderboardModal({
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   maxLength={16}
-                  placeholder={lang === 'en' ? 'Nickname (2–16 chars)' : '输入昵称（2~16字，免登录）'}
+                  placeholder={lang === 'en' ? 'Nickname (2–16 chars)' : '输入昵称（2~16字）'}
                   className="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-zinc-950 dark:border-zinc-600 bg-[#FAF8F5] dark:bg-zinc-900 text-xs font-bold focus:outline-none focus:border-[#FF5C8D]"
                 />
                 <button
@@ -477,8 +477,8 @@ export function LeaderboardModal({
                 <Lock className="w-3.5 h-3.5 text-[#FF5C8D] shrink-0" />
                 <span>
                   {lang === 'en'
-                    ? `Unlock at ${minStreak}-day streak (anti-spam)`
-                    : `连续打卡 ${minStreak} 天解锁上榜（免登录防刷门槛）`}
+                    ? `Unlock at ${minStreak}-day streak & ${minStreak} days played`
+                    : `连胜并游玩满 ${minStreak} 天解锁上榜`}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
@@ -664,8 +664,8 @@ export function FeedbackModal({
               maxLength={32}
               placeholder={
                 lang === 'en'
-                  ? 'For changelog credits (no ID/link needed)'
-                  : '采纳后会按昵称写进更新日志致谢'
+                  ? 'Optional nickname for credits'
+                  : '选填，采纳后可署名致谢'
               }
               className="w-full px-3 py-2 rounded-xl border-2 border-zinc-950 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-xs font-bold focus:outline-none focus:border-[#FF5C8D]"
             />
@@ -675,8 +675,8 @@ export function FeedbackModal({
             <MessageSquarePlus className="w-3.5 h-3.5 shrink-0 text-[#FF5C8D]" />
             <span>
               {lang === 'en'
-                ? `Auto-attached: ${date} · ${modeTitle} · v${APP_VERSION}`
-                : `提交时会自动附带：${date} · ${modeTitle} · v${APP_VERSION}`}
+                ? `${date} · ${modeTitle} · v${APP_VERSION}`
+                : `${date} · ${modeTitle} · v${APP_VERSION}`}
             </span>
           </div>
 

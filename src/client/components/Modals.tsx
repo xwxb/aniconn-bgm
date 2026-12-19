@@ -84,7 +84,6 @@ export function PreviewModal({
   tile,
   mode,
   showCharName = true,
-  showCharSource = false,
   allowBgmLink,
   onBgmClick,
   onClose,
@@ -93,7 +92,6 @@ export function PreviewModal({
   tile: TileItem;
   mode: GameMode;
   showCharName?: boolean;
-  showCharSource?: boolean;
   allowBgmLink: boolean;
   onBgmClick?: () => void;
   onClose: () => void;
@@ -148,7 +146,7 @@ export function PreviewModal({
                 {lang === 'en' ? 'Character name hidden' : '已隐藏角色名'}
               </p>
             )}
-            {mode === 'character' && displaySub && (allowBgmLink || showCharSource) && (
+            {mode === 'character' && displaySub && allowBgmLink && (
               <p className="text-xs font-black text-[#FF5C8D] mt-1">{ui.sourcePrefix(displaySub)}</p>
             )}
           </div>
@@ -685,13 +683,11 @@ export function AchievementsModal({
 export function SettingsModal({
   lang,
   showCharName,
-  showCharSource,
   status,
   stats,
   revealUnlocked,
   onToggleLang,
   onToggleCharName,
-  onToggleCharSource,
   onResetCurrent,
   onRevealAll,
   onExportSave,
@@ -704,13 +700,11 @@ export function SettingsModal({
 }: {
   lang: Lang;
   showCharName: boolean;
-  showCharSource: boolean;
   status: GameStatus;
   stats: PlayerStats;
   revealUnlocked: boolean;
   onToggleLang: () => void;
   onToggleCharName: () => void;
-  onToggleCharSource: () => void;
   onResetCurrent: () => void;
   onRevealAll: () => void;
   onExportSave: () => string;
@@ -787,16 +781,6 @@ export function SettingsModal({
               type="checkbox"
               checked={showCharName}
               onChange={onToggleCharName}
-              className="w-4 h-4 accent-[#FF5C8D] cursor-pointer"
-            />
-          </label>
-
-          <label className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black cursor-pointer">
-            <span>{ui.charSourceSetting}</span>
-            <input
-              type="checkbox"
-              checked={showCharSource}
-              onChange={onToggleCharSource}
               className="w-4 h-4 accent-[#FF5C8D] cursor-pointer"
             />
           </label>
@@ -1086,7 +1070,7 @@ export function ChangelogModal({
               {content.details && content.details.length > 0 && (
                 <details className="mt-3 pt-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <summary className="cursor-pointer font-black select-none hover:text-zinc-900 dark:hover:text-zinc-200">
-                    {lang === 'en' ? 'Algorithm details' : '展开算法与配置细节'}
+                    {lang === 'en' ? 'Algorithm details' : '展开算法规则'}
                   </summary>
                   <ul className="mt-1.5 space-y-1 pl-3 list-disc font-medium">
                     {content.details.map((line, i) => (

@@ -22,6 +22,7 @@ import {
   StatsModal,
 } from './components/Modals';
 import { useGameState } from './hooks/useGameState';
+import { buildFallbackPuzzle } from '../worker/engine/fallback';
 import { APP_VERSION, hasSeenLatestChangelog, markChangelogSeen } from './utils/changelog';
 import { detectInitialLang, getUI, persistLang, type Lang } from './utils/i18n';
 import { persistSoundEnabled, readSoundEnabled } from './utils/sound';
@@ -82,6 +83,30 @@ function getLocalChinaDateFallback(): string {
   return `${y}-${m}-${d}`;
 }
 
+async function safeReadJson<T>(resp: Response): Promise<T | null> {
+  if (!resp.ok) return null;
+  const contentType = resp.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return null;
+  }
+  try {
+    return (await resp.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+function isValidPuzzlePayload(data: unknown): data is PuzzleResponse {
+  if (!data || typeof data !== 'object') return false;
+  const p = data as Partial<PuzzleResponse>;
+  return (
+    Array.isArray(p.groups) &&
+    p.groups.length === 4 &&
+    Array.isArray(p.shuffledTiles) &&
+    p.shuffledTiles.length === 16
+  );
+}
+
 export function App() {
   const [lang, setLang] = useState<Lang>(() => detectInitialLang());
   const ui = getUI(lang);
@@ -96,6 +121,7 @@ export function App() {
   const [puzzle, setPuzzle] = useState<PuzzleResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [degradedNotice, setDegradedNotice] = useState<string | null>(null);
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readSoundEnabled());
   const [showCharName, setShowCharName] = useState<boolean>(() => {
@@ -104,13 +130,6 @@ export function App() {
       return saved === null ? true : saved === '1';
     } catch {
       return true;
-    }
-  });
-  const [showCharSource, setShowCharSource] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('bgm_conn_char_source') === '1';
-    } catch {
-      return false;
     }
   });
   const [previewTile, setPreviewTile] = useState<TileItem | null>(null);
@@ -126,7 +145,7 @@ export function App() {
     () => hasSeenTutorial() && !hasSeenLatestChangelog(),
   );
 
-  const game = useGameState(puzzle, showCharSource, lang);
+  const game = useGameState(puzzle, false, lang);
 
   useEffect(() => {
     if (mode === 'tag-blitz') {
@@ -149,16 +168,8 @@ export function App() {
   }, [showCharName]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('bgm_conn_char_source', showCharSource ? '1' : '0');
-    } catch {
-      // ignore
-    }
-  }, [showCharSource]);
-
-  useEffect(() => {
     fetch(`${API_BASE}/api/meta`)
-      .then((r) => (r.ok ? (r.json() as Promise<MetaResponse>) : null))
+      .then((r) => safeReadJson<MetaResponse>(r))
       .then((data) => {
         if (data?.today) {
           setToday(data.today);
@@ -171,30 +182,77 @@ export function App() {
       });
   }, []);
 
-  const fetchPuzzle = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const qs = new URLSearchParams({ mode });
-      if (playType === 'endless') {
-        qs.set('endless', '1');
-        if (endlessNonce) qs.set('seed', endlessNonce);
-      } else if (playType === 'archive' && selectedDate) {
-        qs.set('date', selectedDate);
-      }
+  const fetchPuzzle = useCallback(
+    async (forceFresh = false) => {
+      setLoading(true);
+      setError(null);
+      setDegradedNotice(null);
 
-      const resp = await fetch(`${API_BASE}/api/puzzle?${qs.toString()}`);
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
+      const targetDate = playType === 'archive' && selectedDate ? selectedDate : today;
+      const buildUrl = (bustCache: boolean) => {
+        const qs = new URLSearchParams({ mode });
+        if (playType === 'endless') {
+          qs.set('endless', '1');
+          if (endlessNonce) qs.set('seed', endlessNonce);
+        } else if (playType === 'archive' && selectedDate) {
+          qs.set('date', selectedDate);
+        }
+        if (bustCache) {
+          qs.set('_t', String(Date.now()));
+        }
+        return `${API_BASE}/api/puzzle?${qs.toString()}`;
+      };
+
+      const tryOnce = async (bustCache: boolean): Promise<PuzzleResponse | null> => {
+        try {
+          const resp = await fetch(buildUrl(bustCache), bustCache ? { cache: 'no-store' } : undefined);
+          const data = await safeReadJson<PuzzleResponse>(resp);
+          return isValidPuzzlePayload(data) ? data : null;
+        } catch {
+          return null;
+        }
+      };
+
+      try {
+        // 首次拉取失败或拿到非 JSON（例如坏缓存/HTML 回落）时，自动强制绕过缓存重试一次
+        let data = await tryOnce(forceFresh);
+        if (!data && !forceFresh) {
+          data = await tryOnce(true);
+        }
+
+        if (data) {
+          setPuzzle(data);
+          return;
+        }
+
+        // 在线题库不可用时自动降级到本地应急题库，保证玩家仍可正常游玩且不暴露技术报错
+        const fallback = buildFallbackPuzzle({
+          date: targetDate,
+          mode,
+          playType,
+          seed:
+            playType === 'endless'
+              ? `${mode}-endless-${endlessNonce || 'offline'}`
+              : `${mode}-${targetDate}`,
+        });
+        setPuzzle(fallback);
+        setDegradedNotice(
+          lang === 'en'
+            ? 'Online puzzle data is temporarily unavailable. Switched to offline backup puzzle.'
+            : '在线题库数据暂时异常，已自动切换至应急题库，可先正常游玩。',
+        );
+      } catch {
+        setError(
+          lang === 'en'
+            ? 'Puzzle data is temporarily unavailable. Please try again later.'
+            : '题库数据加载异常，请稍后重试。',
+        );
+      } finally {
+        setLoading(false);
       }
-      const data = (await resp.json()) as PuzzleResponse;
-      setPuzzle(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : ui.unknownError);
-    } finally {
-      setLoading(false);
-    }
-  }, [mode, playType, selectedDate, endlessNonce, ui.unknownError]);
+    },
+    [mode, playType, selectedDate, today, endlessNonce, lang],
+  );
 
   useEffect(() => {
     void fetchPuzzle();
@@ -283,18 +341,20 @@ export function App() {
         <span className="bg-[#38BDF8]" />
         <span className="bg-[#D8B4FE]" />
       </div>
-      <MockToolbar
-        currentMaxStreak={game.stats.maxStreak}
-        onImportSave={game.importSaveData}
-        onRevealAndOpenResult={() => {
-          if (game.status === 'playing') {
-            game.revealAll();
-          }
-          setOpenResult(true);
-        }}
-        onOpenLeaderboard={() => setOpenLeaderboard(true)}
-        onOpenFeedback={() => setOpenFeedback(true)}
-      />
+      {(import.meta.env.DEV || import.meta.env.VITE_MOCK === '1') && (
+        <MockToolbar
+          currentMaxStreak={game.stats.maxStreak}
+          onImportSave={game.importSaveData}
+          onRevealAndOpenResult={() => {
+            if (game.status === 'playing') {
+              game.revealAll();
+            }
+            setOpenResult(true);
+          }}
+          onOpenLeaderboard={() => setOpenLeaderboard(true)}
+          onOpenFeedback={() => setOpenFeedback(true)}
+        />
+      )}
       <Header
         lang={lang}
         mode={mode}
@@ -369,7 +429,7 @@ export function App() {
               <p className="text-xs font-bold text-zinc-500 mb-4">{error ?? ui.unknownError}</p>
               <button
                 type="button"
-                onClick={() => void fetchPuzzle()}
+                onClick={() => void fetchPuzzle(true)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm bg-[#FFD600] text-zinc-950 zine-btn"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -378,7 +438,26 @@ export function App() {
             </div>
           </div>
         ) : (
-          <Board
+          <>
+            {degradedNotice && (
+              <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 mb-2.5">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FFD600] text-zinc-950 border-2 border-zinc-950 shadow-[2.5px_2.5px_0px_#18181B] text-xs font-black">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{degradedNotice}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void fetchPuzzle(true)}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-950 text-[#FFD600] text-[11px] font-black hover:bg-zinc-800 transition-colors"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    {lang === 'en' ? 'Retry' : '重试在线'}
+                  </button>
+                </div>
+              </div>
+            )}
+            <Board
             lang={lang}
             puzzle={puzzle}
             tiles={game.tiles}
@@ -400,9 +479,7 @@ export function App() {
             boardEffectTick={game.boardEffectTick}
             lostHeartIndex={game.lostHeartIndex}
             showCharName={showCharName}
-            showCharSource={showCharSource}
             onToggleCharName={() => setShowCharName((s) => !s)}
-            onToggleCharSource={() => setShowCharSource((s) => !s)}
             onToggleSelect={game.toggleSelect}
             onPreviewTile={(t) => {
               setPreviewTile(t);
@@ -415,6 +492,7 @@ export function App() {
             onOpenResult={() => setOpenResult(true)}
             onBgmClick={game.recordBgmClick}
           />
+          </>
         )}
       </main>
 
@@ -452,7 +530,6 @@ export function App() {
           tile={previewTile}
           mode={mode}
           showCharName={showCharName}
-          showCharSource={showCharSource}
           allowBgmLink={game.status !== 'playing'}
           onBgmClick={game.recordBgmClick}
           onClose={() => setPreviewTile(null)}
@@ -494,13 +571,11 @@ export function App() {
         <SettingsModal
           lang={lang}
           showCharName={showCharName}
-          showCharSource={showCharSource}
           status={game.status}
           stats={game.stats}
           revealUnlocked={game.revealUnlocked}
           onToggleLang={handleToggleLang}
           onToggleCharName={() => setShowCharName((s) => !s)}
-          onToggleCharSource={() => setShowCharSource((s) => !s)}
           onResetCurrent={game.resetCurrentPuzzle}
           onRevealAll={game.revealAll}
           onExportSave={game.exportSaveData}

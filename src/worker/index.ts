@@ -336,11 +336,33 @@ app.get('/api/telemetry/summary', async (c) => {
   );
 });
 
+function checkAdminToken(c: {
+  env: WorkerBindings;
+  req: { header: (name: string) => string | undefined; query: (name: string) => string | undefined };
+}): { ok: true } | { ok: false; error: string } {
+  const expected = c.env.ADMIN_TOKEN?.trim();
+  if (!expected) {
+    return { ok: false, error: '未配置 ADMIN_TOKEN，暂未开放管理读取接口' };
+  }
+  const authHeader = c.req.header('Authorization') ?? '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const queryToken = c.req.query('token')?.trim() ?? '';
+  const provided = bearerToken || queryToken;
+  if (!provided || provided !== expected) {
+    return { ok: false, error: '无权访问' };
+  }
+  return { ok: true };
+}
+
 app.get('/api/telemetry/overview', async (c) => {
+  const auth = checkAdminToken(c);
+  if (!auth.ok) {
+    return c.json({ ok: false, error: auth.error }, 403, { 'Cache-Control': 'no-store' });
+  }
   const rawDays = Number(c.req.query('days') ?? 14);
   const days = Number.isFinite(rawDays) ? Math.min(Math.max(Math.trunc(rawDays), 1), 30) : 14;
   const overview = await getTelemetryOverview(c.env.PUZZLE_KV, getChinaDateString(), days);
-  return c.json({ ok: true, ...overview }, 200, { 'Cache-Control': 'public, max-age=60' });
+  return c.json({ ok: true, ...overview }, 200, { 'Cache-Control': 'no-store' });
 });
 
 /**
@@ -396,23 +418,17 @@ app.post('/api/feedback', async (c) => {
 });
 
 app.get('/api/feedback', async (c) => {
-  const expected = c.env.ADMIN_TOKEN?.trim();
-  if (!expected) {
-    return c.json(
-      { ok: false, error: '未配置 ADMIN_TOKEN，暂未开放反馈收件箱读取接口' },
-      403,
-      { 'Cache-Control': 'no-store' },
-    );
-  }
-  const authHeader = c.req.header('Authorization') ?? '';
-  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const queryToken = c.req.query('token')?.trim() ?? '';
-  const provided = bearerToken || queryToken;
-  if (!provided || provided !== expected) {
-    return c.json({ ok: false, error: '无权访问' }, 403, { 'Cache-Control': 'no-store' });
+  const auth = checkAdminToken(c);
+  if (!auth.ok) {
+    return c.json({ ok: false, error: auth.error }, 403, { 'Cache-Control': 'no-store' });
   }
   const items = await readFeedbackInbox(c.env.PUZZLE_KV);
   return c.json({ ok: true, count: items.length, items }, 200, { 'Cache-Control': 'no-store' });
+});
+
+// 防止任何未匹配的 /api/* 路径落入静态资源回落返回 index.html
+app.all('/api/*', (c) => {
+  return c.json({ ok: false, error: '请求的接口不存在' }, 404, { 'Cache-Control': 'no-store' });
 });
 
 // 其余非 /api/* 请求交由 Cloudflare Workers Static Assets 托管（SPA）

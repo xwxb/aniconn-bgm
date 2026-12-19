@@ -4,7 +4,9 @@ import { App } from './App';
 import './index.css';
 import { installMockEnvironment } from './utils/mockMode';
 
-installMockEnvironment();
+if (import.meta.env.DEV || import.meta.env.VITE_MOCK === '1') {
+  installMockEnvironment();
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

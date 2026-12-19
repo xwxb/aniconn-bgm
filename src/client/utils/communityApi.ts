@@ -202,6 +202,10 @@ export async function submitLeaderboard(payload: {
         clientId: getOrCreateClientId(),
       }),
     });
+    const ct = resp.headers.get('content-type') ?? '';
+    if (!ct.toLowerCase().includes('application/json')) {
+      return { ok: false, error: '服务端数据返回异常，请稍后再试' };
+    }
     const data = (await resp.json()) as {
       ok?: boolean;
       error?: string;
@@ -210,7 +214,7 @@ export async function submitLeaderboard(payload: {
       myRank?: number | null;
     };
     if (!resp.ok || !data.ok) {
-      return { ok: false, error: data.error || `提交失败（HTTP ${resp.status}）` };
+      return { ok: false, error: data.error || '提交失败，请稍后再试' };
     }
     return {
       ok: true,
@@ -243,9 +247,13 @@ export async function submitFeedback(payload: {
         clientId: getOrCreateClientId(),
       }),
     });
+    const ct = resp.headers.get('content-type') ?? '';
+    if (!ct.toLowerCase().includes('application/json')) {
+      return { ok: false, error: '服务端数据返回异常，请稍后再试' };
+    }
     const data = (await resp.json()) as { ok?: boolean; id?: string; error?: string };
     if (!resp.ok || !data.ok) {
-      return { ok: false, error: data.error || `提交失败（HTTP ${resp.status}）` };
+      return { ok: false, error: data.error || '提交失败，请稍后再试' };
     }
     return { ok: true, id: data.id ?? '' };
   } catch {

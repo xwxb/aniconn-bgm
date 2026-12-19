@@ -44,6 +44,10 @@ interface BoardProps {
   rejectTick: number;
   maxBumpTick: number;
   shuffling: boolean;
+  dealing: boolean;
+  hitFlashIds: number[];
+  boardEffect: 'thump' | 'shake' | null;
+  boardEffectTick: number;
   lostHeartIndex: number | null;
   showCharName: boolean;
   showCharSource: boolean;
@@ -75,6 +79,10 @@ export function Board({
   rejectTick,
   maxBumpTick,
   shuffling,
+  dealing,
+  hitFlashIds,
+  boardEffect,
+  boardEffectTick,
   lostHeartIndex,
   showCharName,
   showCharSource,
@@ -112,7 +120,16 @@ export function Board({
   const multiHintActive = hintedGroupOrder.length > 1;
 
   return (
-    <section className="w-full max-w-2xl mx-auto px-3 sm:px-4 pb-6">
+    <section
+      data-fx-tick={boardEffectTick}
+      className={`w-full max-w-2xl mx-auto px-3 sm:px-4 pb-6 ${
+        boardEffect === 'thump'
+          ? 'animate-board-thump'
+          : boardEffect === 'shake'
+            ? 'animate-board-shake'
+            : ''
+      }`}
+    >
       {puzzle.isFallback && (
         <div className="mb-3 px-3 py-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 border-2 border-zinc-950 dark:border-amber-400 text-xs font-bold">
           {ui.fallbackNotice}
@@ -135,7 +152,7 @@ export function Board({
             return (
               <div
                 key={group.level}
-                className={`relative overflow-hidden rounded-2xl p-3 sm:p-4 zine-box animate-pop-in ${theme.bgClass}`}
+                className={`relative overflow-hidden rounded-2xl p-3 sm:p-4 zine-box animate-banner-slam ${theme.bgClass}`}
               >
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-white/45 to-transparent animate-tile-sheen" />
@@ -146,7 +163,7 @@ export function Board({
                   >
                     {gText.dimension} · {getDifficultyLabel(group.level, lang)}
                   </span>
-                  <h3 className={`text-base sm:text-lg font-black tracking-tight ${theme.titleClass}`}>
+                  <h3 className={`font-display text-base sm:text-lg tracking-tight ${theme.titleClass}`}>
                     {gText.category}
                   </h3>
                 </div>
@@ -269,8 +286,11 @@ export function Board({
                 shaking={shakingIds.includes(tile.id)}
                 jumping={jumpIdx >= 0}
                 jumpDelayMs={jumpIdx >= 0 ? jumpIdx * 65 : 0}
+                hitFlash={hitFlashIds.includes(tile.id)}
                 shuffling={shuffling}
                 shuffleDelayMs={(tileIdx % 4) * 28}
+                dealing={dealing}
+                dealDelayMs={((Math.floor(tileIdx / 4) + (tileIdx % 4)) * 26)}
                 showName={showName}
                 showSubText={showSubText}
                 onToggle={onToggleSelect}
@@ -285,7 +305,7 @@ export function Board({
       <div className="mt-4 flex flex-col items-center gap-3">
         {status === 'playing' ? (
           <>
-            <div className="flex items-center gap-2.5 bg-white dark:bg-zinc-900 px-4 py-1.5 rounded-full zine-box-sm">
+            <div className="flex items-center gap-3 px-4 py-1.5 rounded-xl arcade-hud">
               <div className="flex items-center gap-1.5">
                 {Array.from({ length: MAX_MISTAKES }).map((_, idx) => {
                   const alive = idx < mistakesLeft;
@@ -295,19 +315,19 @@ export function Board({
                       key={idx}
                       className={`w-4 h-4 transition-all duration-300 ${
                         justLost
-                          ? 'fill-rose-500 text-rose-600 animate-heart-break'
+                          ? 'fill-rose-500 text-rose-400 animate-heart-break'
                           : alive
-                            ? 'fill-[#FF5C8D] text-zinc-950 dark:text-[#FF5C8D] scale-100'
-                            : 'fill-zinc-200 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600 scale-75'
+                            ? 'fill-[#FF3E7F] text-[#FF3E7F] scale-100 drop-shadow-[0_0_4px_rgba(255,62,127,0.5)]'
+                            : 'fill-zinc-800 text-zinc-700 scale-75'
                       }`}
                     />
                   );
                 })}
               </div>
-              <span className="w-px h-3.5 bg-zinc-300 dark:bg-zinc-700" aria-hidden="true" />
+              <span className="w-px h-3.5 bg-zinc-700" aria-hidden="true" />
               <div
                 key={`slots-${maxBumpTick}`}
-                className={`flex items-center gap-1.5 ${maxBumpTick > 0 ? 'animate-ready-bump' : ''}`}
+                className={`flex items-center gap-2 ${maxBumpTick > 0 ? 'animate-ready-bump' : ''}`}
               >
                 <div className="flex items-center gap-1" aria-hidden="true">
                   {[0, 1, 2, 3].map((slot) => {
@@ -315,21 +335,23 @@ export function Board({
                     return (
                       <span
                         key={slot}
-                        className={`w-2 h-2 rounded-full transition-all duration-200 ${
+                        className={`w-2.5 h-2.5 rounded-[3px] transition-all duration-200 ${
                           filled
-                            ? 'bg-[#FF5C8D] scale-110 ring-1 ring-zinc-950/60'
-                            : 'bg-zinc-200 dark:bg-zinc-700 scale-90'
+                            ? selectedIds.length === 4
+                              ? 'bg-[#A3E635] scale-110 shadow-[0_0_6px_rgba(163,230,53,0.7)]'
+                              : 'bg-[#FFD600] scale-110'
+                            : 'bg-zinc-700 scale-90'
                         }`}
                       />
                     );
                   })}
                 </div>
                 <span
-                  className={`text-xs font-black transition-colors duration-200 ${
-                    selectedIds.length === 4 ? 'text-[#FF5C8D]' : 'text-zinc-500'
+                  className={`font-mono text-xs font-extrabold transition-colors duration-200 ${
+                    selectedIds.length === 4 ? 'text-[#A3E635]' : 'text-zinc-300'
                   }`}
                 >
-                  {ui.selectedCount(selectedIds.length)}
+                  {selectedIds.length}/4
                 </span>
               </div>
             </div>
@@ -374,7 +396,7 @@ export function Board({
                 type="button"
                 onClick={onSubmit}
                 disabled={selectedIds.length !== 4}
-                className={`inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-xs sm:text-sm action-submit zine-btn ${
+                className={`font-display inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-xs sm:text-sm tracking-wide action-submit zine-btn ${
                   selectedIds.length === 4 ? 'submit-ready animate-ready-bump' : ''
                 }`}
               >

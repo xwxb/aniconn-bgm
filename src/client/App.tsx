@@ -1,7 +1,6 @@
-import { AlertTriangle, Loader2, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  TAG_BLITZ_UNLOCK_DAYS,
   type GameMode,
   type PlayType,
   type PuzzleResponse,
@@ -9,10 +8,13 @@ import {
 } from '../shared/schema';
 import { Board } from './components/Board';
 import { ConfettiBurst } from './components/ConfettiBurst';
+import { FeedbackModal, LeaderboardModal } from './components/CommunityModals';
 import { Header } from './components/Header';
+import { MockToolbar } from './components/MockToolbar';
 import {
   AchievementsModal,
   ArchiveModal,
+  ChangelogModal,
   HelpModal,
   PreviewModal,
   ResultModal,
@@ -20,7 +22,8 @@ import {
   StatsModal,
 } from './components/Modals';
 import { useGameState } from './hooks/useGameState';
-import { detectInitialLang, getModeText, getUI, persistLang, type Lang } from './utils/i18n';
+import { APP_VERSION, hasSeenLatestChangelog, markChangelogSeen } from './utils/changelog';
+import { detectInitialLang, getUI, persistLang, type Lang } from './utils/i18n';
 import { persistSoundEnabled, readSoundEnabled } from './utils/sound';
 
 interface MetaResponse {
@@ -48,33 +51,17 @@ function markTutorialSeen(): void {
   }
 }
 
-function readInitialModeState(): { mode: GameMode; isFirstVisit: boolean } {
+function readInitialMode(): GameMode {
   try {
     const saved = localStorage.getItem(LAST_MODE_STORAGE_KEY);
     if (saved === 'character' || saved === 'anime') {
-      return { mode: saved, isFirstVisit: false };
+      return saved;
     }
-    if (saved === 'tag-blitz') {
-      const rawStats = localStorage.getItem('bgm_conn_stats_v2');
-      if (rawStats) {
-        const parsed = JSON.parse(rawStats) as {
-          playedDays?: string[];
-          unlockedAchievements?: string[];
-        };
-        const unlocked =
-          (Array.isArray(parsed.playedDays) && parsed.playedDays.length >= TAG_BLITZ_UNLOCK_DAYS) ||
-          (Array.isArray(parsed.unlockedAchievements) &&
-            parsed.unlockedAchievements.includes('days-3'));
-        if (unlocked) {
-          return { mode: 'tag-blitz', isFirstVisit: false };
-        }
-      }
-      return { mode: 'character', isFirstVisit: false };
-    }
+
   } catch {
     // ignore storage errors
   }
-  return { mode: 'character', isFirstVisit: true };
+  return 'character';
 }
 
 function persistLastMode(nextMode: GameMode): void {
@@ -101,9 +88,7 @@ export function App() {
 
   const [today, setToday] = useState<string>(() => getLocalChinaDateFallback());
   const [archiveDates, setArchiveDates] = useState<string[]>([]);
-  const [initialModeState] = useState(() => readInitialModeState());
-  const [mode, setMode] = useState<GameMode>(initialModeState.mode);
-  const [showModeGuide, setShowModeGuide] = useState<boolean>(initialModeState.isFirstVisit);
+  const [mode, setMode] = useState<GameMode>(() => readInitialMode());
   const [playType, setPlayType] = useState<PlayType>('daily');
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalChinaDateFallback());
   const [endlessNonce, setEndlessNonce] = useState<string>('');
@@ -113,13 +98,6 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => readSoundEnabled());
-  const [visualTheme, setVisualTheme] = useState<'zine' | 'clean'>(() => {
-    try {
-      return localStorage.getItem('bgm_conn_visual_theme_v1') === 'clean' ? 'clean' : 'zine';
-    } catch {
-      return 'zine';
-    }
-  });
   const [showCharName, setShowCharName] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('bgm_conn_char_name');
@@ -142,30 +120,25 @@ export function App() {
   const [openStats, setOpenStats] = useState<boolean>(false);
   const [openAchievements, setOpenAchievements] = useState<boolean>(false);
   const [openSettings, setOpenSettings] = useState<boolean>(false);
+  const [openLeaderboard, setOpenLeaderboard] = useState<boolean>(false);
+  const [openFeedback, setOpenFeedback] = useState<boolean>(false);
+  const [openChangelog, setOpenChangelog] = useState<boolean>(
+    () => hasSeenTutorial() && !hasSeenLatestChangelog(),
+  );
 
   const game = useGameState(puzzle, showCharSource, lang);
 
   useEffect(() => {
-    if (mode === 'tag-blitz' && !game.tagBlitzUnlocked) {
+    if (mode === 'tag-blitz') {
       setMode('character');
       persistLastMode('character');
     }
-  }, [mode, game.tagBlitzUnlocked]);
+  }, [mode]);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
     persistLang(lang);
   }, [lang]);
-
-  useEffect(() => {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.dataset.theme = visualTheme;
-    try {
-      localStorage.setItem('bgm_conn_visual_theme_v1', visualTheme);
-    } catch {
-      // ignore
-    }
-  }, [visualTheme]);
 
   useEffect(() => {
     try {
@@ -245,7 +218,10 @@ export function App() {
     openResult ||
     openStats ||
     openAchievements ||
-    openSettings;
+    openSettings ||
+    openLeaderboard ||
+    openFeedback ||
+    openChangelog;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -272,18 +248,12 @@ export function App() {
   }, [hasOpenModal, game.status, game.selectedIds.length, game.deselectAll, game.submitGuess]);
 
   const handleChangeMode = (nextMode: GameMode) => {
-    if (nextMode === 'tag-blitz' && !game.tagBlitzUnlocked) return;
+    if (nextMode === 'tag-blitz') return;
     setMode(nextMode);
     persistLastMode(nextMode);
-    setShowModeGuide(false);
     if (playType === 'endless') {
       setEndlessNonce(Math.random().toString(36).slice(2, 10));
     }
-  };
-
-  const handleDismissModeGuide = () => {
-    persistLastMode(mode);
-    setShowModeGuide(false);
   };
 
   const handleSelectDaily = () => {
@@ -305,11 +275,26 @@ export function App() {
     setLang((prev) => (prev === 'zh' ? 'en' : 'zh'));
   };
 
-  const charModeText = getModeText('character', lang);
-  const animeModeText = getModeText('anime', lang);
-
   return (
     <div className="min-h-screen flex flex-col">
+      <div className="w-full h-1.5 grid grid-cols-4 shrink-0" aria-hidden="true">
+        <span className="bg-[#FFD600]" />
+        <span className="bg-[#A3E635]" />
+        <span className="bg-[#38BDF8]" />
+        <span className="bg-[#D8B4FE]" />
+      </div>
+      <MockToolbar
+        currentMaxStreak={game.stats.maxStreak}
+        onImportSave={game.importSaveData}
+        onRevealAndOpenResult={() => {
+          if (game.status === 'playing') {
+            game.revealAll();
+          }
+          setOpenResult(true);
+        }}
+        onOpenLeaderboard={() => setOpenLeaderboard(true)}
+        onOpenFeedback={() => setOpenFeedback(true)}
+      />
       <Header
         lang={lang}
         mode={mode}
@@ -317,80 +302,20 @@ export function App() {
         selectedDate={selectedDate}
         today={today}
         puzzle={puzzle}
-        tagBlitzUnlocked={game.tagBlitzUnlocked}
-        endlessUnlocked={game.endlessUnlocked}
-        visualTheme={visualTheme}
+        tagBlitzUnlocked={false}
+        endlessUnlocked={false}
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled((v) => !v)}
         onChangeMode={handleChangeMode}
         onSelectDaily={handleSelectDaily}
         onOpenArchive={() => setOpenArchive(true)}
+        onOpenLeaderboard={() => setOpenLeaderboard(true)}
         onStartEndless={handleStartEndless}
         onOpenHelp={() => setOpenHelp(true)}
         onOpenStats={() => setOpenStats(true)}
         onOpenAchievements={() => setOpenAchievements(true)}
         onOpenSettings={() => setOpenSettings(true)}
       />
-
-      {showModeGuide && (
-        <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 mb-2 animate-pop-in">
-          <div className="p-2.5 sm:p-3 rounded-xl bg-[#FFFDF5] dark:bg-zinc-900 zine-box-sm">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-black text-zinc-800 dark:text-zinc-100">
-                {lang === 'en'
-                  ? 'Pick a mode to start (switch anytime above)'
-                  : '今天想先猜哪边？（随时可在上方切换，下次自动记住）'}
-              </span>
-              <button
-                type="button"
-                onClick={handleDismissModeGuide}
-                aria-label={lang === 'en' ? 'Dismiss' : '关闭引导'}
-                className="p-1 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-500"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleChangeMode('character')}
-                className={`text-left p-2.5 rounded-lg border-2 border-zinc-950 dark:border-zinc-200 transition-transform active:translate-y-[1px] ${
-                  mode === 'character'
-                    ? 'bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
-                    : 'bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700'
-                }`}
-              >
-                <div className="text-xs sm:text-sm font-black">{charModeText.title}</div>
-                <div
-                  className={`text-[11px] font-bold mt-0.5 ${
-                    mode === 'character' ? 'text-zinc-900/80' : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {charModeText.tagline}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleChangeMode('anime')}
-                className={`text-left p-2.5 rounded-lg border-2 border-zinc-950 dark:border-zinc-200 transition-transform active:translate-y-[1px] ${
-                  mode === 'anime'
-                    ? 'bg-[#FFD600] text-zinc-950 shadow-[2px_2px_0px_#18181B]'
-                    : 'bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700'
-                }`}
-              >
-                <div className="text-xs sm:text-sm font-black">{animeModeText.title}</div>
-                <div
-                  className={`text-[11px] font-bold mt-0.5 ${
-                    mode === 'anime' ? 'text-zinc-900/80' : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {animeModeText.tagline}
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {game.toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-md flex justify-center">
@@ -469,6 +394,10 @@ export function App() {
             rejectTick={game.rejectTick}
             maxBumpTick={game.maxBumpTick}
             shuffling={game.shuffling}
+            dealing={game.dealing}
+            hitFlashIds={game.hitFlashIds}
+            boardEffect={game.boardEffect}
+            boardEffectTick={game.boardEffectTick}
             lostHeartIndex={game.lostHeartIndex}
             showCharName={showCharName}
             showCharSource={showCharSource}
@@ -499,7 +428,22 @@ export function App() {
         >
           {ui.footerSite}
         </a>{' '}
-        · {ui.footerSuffix}
+        · {ui.footerSuffix} ·{' '}
+        <button
+          type="button"
+          onClick={() => setOpenChangelog(true)}
+          className="underline decoration-2 decoration-[#FFD600] hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {lang === 'en' ? `v${APP_VERSION} Changelog` : `v${APP_VERSION} 更新日志`}
+        </button>{' '}
+        ·{' '}
+        <button
+          type="button"
+          onClick={() => setOpenFeedback(true)}
+          className="underline decoration-2 decoration-[#A3E635] hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {lang === 'en' ? 'Feedback' : '反馈建议'}
+        </button>
       </footer>
 
       {previewTile && (
@@ -538,7 +482,7 @@ export function App() {
           solvedLevels={game.solvedLevels}
           guessHistory={game.guessHistory}
           guessTileIds={game.guessTileIds}
-          endlessUnlocked={game.endlessUnlocked}
+          endlessUnlocked={false}
           shareText={game.shareText}
           onStartEndless={handleStartEndless}
           onShare={game.recordShare}
@@ -549,14 +493,12 @@ export function App() {
       {openSettings && (
         <SettingsModal
           lang={lang}
-          visualTheme={visualTheme}
           showCharName={showCharName}
           showCharSource={showCharSource}
           status={game.status}
           stats={game.stats}
           revealUnlocked={game.revealUnlocked}
           onToggleLang={handleToggleLang}
-          onChangeTheme={setVisualTheme}
           onToggleCharName={() => setShowCharName((s) => !s)}
           onToggleCharSource={() => setShowCharSource((s) => !s)}
           onResetCurrent={game.resetCurrentPuzzle}
@@ -566,6 +508,18 @@ export function App() {
           onOpenHelp={() => {
             setOpenSettings(false);
             setOpenHelp(true);
+          }}
+          onOpenLeaderboard={() => {
+            setOpenSettings(false);
+            setOpenLeaderboard(true);
+          }}
+          onOpenFeedback={() => {
+            setOpenSettings(false);
+            setOpenFeedback(true);
+          }}
+          onOpenChangelog={() => {
+            setOpenSettings(false);
+            setOpenChangelog(true);
           }}
           onClose={() => setOpenSettings(false)}
         />
@@ -590,16 +544,44 @@ export function App() {
         />
       )}
 
+      {openLeaderboard && (
+        <LeaderboardModal
+          lang={lang}
+          stats={game.stats}
+          onClose={() => setOpenLeaderboard(false)}
+        />
+      )}
+
+      {openFeedback && (
+        <FeedbackModal
+          lang={lang}
+          date={puzzle?.date ?? selectedDate}
+          mode={mode}
+          onClose={() => setOpenFeedback(false)}
+        />
+      )}
+
+      {openChangelog && (
+        <ChangelogModal
+          lang={lang}
+          onClose={() => {
+            markChangelogSeen();
+            setOpenChangelog(false);
+          }}
+        />
+      )}
+
       {openHelp && (
         <HelpModal
           lang={lang}
           onClose={() => {
             markTutorialSeen();
+            markChangelogSeen();
             setOpenHelp(false);
           }}
         />
       )}
-      <ConfettiBurst trigger={game.winConfettiTick} />
+      <ConfettiBurst event={game.burstEvent} />
     </div>
   );
 }

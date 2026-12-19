@@ -23,6 +23,7 @@ import {
 import { FlavorToast, formatIssueLabel } from '../utils/flavor-copy';
 import { getGroupDisplay, getModeText, getUI, type Lang } from '../utils/i18n';
 import { gameSfx } from '../utils/sound';
+import type { BurstEvent } from '../components/ConfettiBurst';
 
 export type GameStatus = 'playing' | 'won' | 'lost';
 
@@ -206,7 +207,11 @@ export function useGameState(
   const [rejectTick, setRejectTick] = useState<number>(0);
   const [maxBumpTick, setMaxBumpTick] = useState<number>(0);
   const [shuffling, setShuffling] = useState<boolean>(false);
-  const [winConfettiTick, setWinConfettiTick] = useState<number>(0);
+  const [dealing, setDealing] = useState<boolean>(false);
+  const [hitFlashIds, setHitFlashIds] = useState<number[]>([]);
+  const [boardEffect, setBoardEffect] = useState<'thump' | 'shake' | null>(null);
+  const [boardEffectTick, setBoardEffectTick] = useState<number>(0);
+  const [burstEvent, setBurstEvent] = useState<BurstEvent | null>(null);
   const [lostHeartIndex, setLostHeartIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [stats, setStats] = useState<PlayerStats>(() => readPlayerStats());
@@ -226,6 +231,8 @@ export function useGameState(
   const lastMaxToastAtRef = useRef<number>(0);
   const shuffleTimerRef = useRef<number | null>(null);
   const heartTimerRef = useRef<number | null>(null);
+  const boardEffectTimerRef = useRef<number | null>(null);
+  const dealTimerRef = useRef<number | null>(null);
 
   const tagBlitzUnlocked =
     stats.playedDays.length >= TAG_BLITZ_UNLOCK_DAYS ||
@@ -409,7 +416,12 @@ export function useGameState(
     setJumpingIds([]);
     setRejectedId(null);
     setShuffling(false);
+    setHitFlashIds([]);
+    setBoardEffect(null);
     setLostHeartIndex(null);
+    setDealing(true);
+    if (dealTimerRef.current) window.clearTimeout(dealTimerRef.current);
+    dealTimerRef.current = window.setTimeout(() => setDealing(false), 520);
   }, [puzzle]);
 
   useEffect(() => {
@@ -631,12 +643,17 @@ export function useGameState(
       const orderedJumpIds = tiles
         .filter((t) => selectedIds.includes(t.id))
         .map((t) => t.id);
-      setJumpingIds(orderedJumpIds);
       const nextSolved = [...solvedLevels, matchedLevel];
+
+      // 瞬间命中闪白 + 70ms 极短顿帧（Hitstop），强化击中爽感
+      setHitFlashIds(orderedJumpIds);
+      window.setTimeout(() => setHitFlashIds([]), 240);
+      window.setTimeout(() => setJumpingIds(orderedJumpIds), 70);
+
       if (nextSolved.length === 4) {
         gameSfx.win();
       } else {
-        gameSfx.solveGroup();
+        gameSfx.solveGroup(nextSolved.length);
       }
 
       window.setTimeout(() => {
@@ -650,10 +667,18 @@ export function useGameState(
         );
         setSelectedIds([]);
 
+        // 横幅砸定：同步低音落地 + 极克制 3.5px 纵向震感 + 对应难度色粒子爆发
+        gameSfx.thump();
+        setBoardEffect('thump');
+        setBoardEffectTick((t) => t + 1);
+        if (boardEffectTimerRef.current) window.clearTimeout(boardEffectTimerRef.current);
+        boardEffectTimerRef.current = window.setTimeout(() => setBoardEffect(null), 240);
+
+        const groupColor = DIFFICULTY_THEMES[matchedLevel].colorHex;
         consecutiveOneAwayRef.current = 0;
         if (nextSolved.length === 4) {
           setStatus('won');
-          setWinConfettiTick((t) => t + 1);
+          setBurstEvent({ id: Date.now(), intensity: 'win' });
           recordOutcome('won', {
             solvedLevels: nextSolved,
             mistakesLeft,
@@ -669,6 +694,11 @@ export function useGameState(
             guessHistory: nextHistory,
           });
         } else {
+          setBurstEvent({
+            id: Date.now(),
+            colors: [groupColor, '#18181B', '#FFFFFF'],
+            intensity: 'group',
+          });
           const matchedGroup = puzzle.groups.find((g) => g.level === matchedLevel);
           const groupTitle = matchedGroup ? getGroupDisplay(matchedGroup, lang).category : '';
           showToast(FlavorToast.solvedGroup(matchedLevel, groupTitle, lang), 'success');
@@ -679,7 +709,7 @@ export function useGameState(
             guessHistory: nextHistory,
           });
         }
-      }, 480);
+      }, 530);
       return;
     }
 
@@ -689,6 +719,10 @@ export function useGameState(
     setLostHeartIndex(nextMistakes);
     if (heartTimerRef.current) window.clearTimeout(heartTimerRef.current);
     heartTimerRef.current = window.setTimeout(() => setLostHeartIndex(null), 500);
+    setBoardEffect('shake');
+    setBoardEffectTick((t) => t + 1);
+    if (boardEffectTimerRef.current) window.clearTimeout(boardEffectTimerRef.current);
+    boardEffectTimerRef.current = window.setTimeout(() => setBoardEffect(null), 280);
     setShakingIds(selectedIds);
     window.setTimeout(() => setShakingIds([]), 480);
 
@@ -937,7 +971,11 @@ export function useGameState(
     rejectTick,
     maxBumpTick,
     shuffling,
-    winConfettiTick,
+    dealing,
+    hitFlashIds,
+    boardEffect,
+    boardEffectTick,
+    burstEvent,
     lostHeartIndex,
     toast,
     achievementToast,

@@ -17,8 +17,11 @@ interface TileCardProps {
   shaking: boolean;
   jumping: boolean;
   jumpDelayMs?: number;
+  hitFlash?: boolean;
   shuffling?: boolean;
   shuffleDelayMs?: number;
+  dealing?: boolean;
+  dealDelayMs?: number;
   showName: boolean;
   showSubText: boolean;
   onToggle: (id: number) => void;
@@ -47,8 +50,11 @@ export function TileCard({
   shaking,
   jumping,
   jumpDelayMs = 0,
+  hitFlash = false,
   shuffling = false,
   shuffleDelayMs = 0,
+  dealing = false,
+  dealDelayMs = 0,
   showName,
   showSubText,
   onToggle,
@@ -96,15 +102,19 @@ export function TileCard({
         ? 'animate-reject-nudge'
         : shuffling
           ? 'animate-shuffle-pop'
-          : selected
-            ? 'animate-tile-select'
-            : '';
+          : dealing
+            ? 'animate-card-deal'
+            : selected
+              ? 'animate-tile-select'
+              : '';
 
   const animStyle = jumping
     ? { animationDelay: `${jumpDelayMs}ms` }
     : shuffling
       ? { animationDelay: `${shuffleDelayMs}ms` }
-      : undefined;
+      : dealing
+        ? { animationDelay: `${dealDelayMs}ms` }
+        : undefined;
 
   return (
     <div
@@ -171,6 +181,11 @@ export function TileCard({
             <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/55 to-transparent animate-tile-sheen" />
           </div>
         </>
+      )}
+
+      {/* 命中瞬间的极短白色高光闪击（Hit Flash） */}
+      {hitFlash && (
+        <div className="absolute inset-0 bg-white pointer-events-none animate-hit-flash z-20" />
       )}
 
       {/* 选满 4 张再点第 5 张时的强视觉拒绝闪烁 */}

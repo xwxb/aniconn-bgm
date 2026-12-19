@@ -20,11 +20,17 @@ import {
 import { buildFallbackPuzzle } from './fallback';
 import { createPrng, getPuzzleNumber, seededSample, seededShuffle } from './prng';
 import {
-  CREATOR_RULES,
+  ACTIVE_ANIME_ALGORITHM,
+  DIFFICULTY_CONFIG,
+  EXCLUSIVE_TAG_PAIRS,
+  getAnimeMaxAttempts,
+  pickAnimeRankWindow,
+  selectAnimeRuleSet,
+  selectCharacterCast,
+} from './algorithms';
+import {
   ENSEMBLE_POOL,
-  ERA_AND_SOURCE_RULES,
   SEIYUU_POOL,
-  STUDIO_RULES,
   THEME_TAG_RULES,
   type AnimeRule,
   type EnsembleEntry,
@@ -52,7 +58,7 @@ export interface BoardValidationReport {
  * - 年份类规则：精确校验首播年份区间
  * - 评分分档规则：精确校验 Bangumi 社区评分范围
  */
-export function subjectMatchesRule(subject: BgmSubject, rule: AnimeRule): boolean {
+export function subjectMatchesRule(subject: BgmSubject, rule: AnimeRule, tagTopN = 5): boolean {
   // 1. 评分分档判定
   if (rule.rating && rule.rating.length > 0) {
     const score = subject.rating?.score;
@@ -88,7 +94,7 @@ export function subjectMatchesRule(subject: BgmSubject, rule: AnimeRule): boolea
   // 3. 核心标签判定（meta_tags + Top 5 社区高频标签）
   const checkTags = rule.matchTags && rule.matchTags.length > 0 ? rule.matchTags : rule.tags;
   if (!checkTags || checkTags.length === 0) return false;
-  const coreTags = getSubjectCoreTags(subject);
+  const coreTags = getSubjectCoreTags(subject, tagTopN);
   return checkTags.some((t) => coreTags.has(t.toLowerCase()));
 }
 
@@ -110,7 +116,7 @@ export function validateAnimeBoard(
   // 构造 16×4 匹配矩阵（每张牌对所属组强制为 true，对其他组按严格核心规则反查）
   const matchMatrix: boolean[][] = allSubjects.map((subj, idx) => {
     const ownGroup = Math.floor(idx / 4);
-    return rules.map((rule, rIdx) => (rIdx === ownGroup ? true : subjectMatchesRule(subj, rule)));
+    return rules.map((rule, rIdx) => (rIdx === ownGroup ? true : subjectMatchesRule(subj, rule, DIFFICULTY_CONFIG.anime.crossGroupTagTopN)));
   });
 
   // 统计每条规则在“其他 12 张牌”中的额外命中数
@@ -124,7 +130,7 @@ export function validateAnimeBoard(
     }
     extraMatchesPerGroup[r] = extra;
     // 单条规则在外部最多允许 1 张“合法诱导陷阱”，超过 1 张（即盘面上 >=6 张同属该类）直接淘汰
-    if (extra > 1) {
+    if (extra > DIFFICULTY_CONFIG.anime.maxExtraTrapPerGroup) {
       return {
         valid: false,
         solutionCount: 0,
@@ -193,11 +199,11 @@ export async function generatePuzzle(input: GeneratePuzzleInput): Promise<Puzzle
   try {
     let groups: PuzzleGroup[];
     if (input.mode === 'anime') {
-      groups = await generateAnimeGroups(input.seed, input.bgmClient);
+      groups = await generateAnimeGroups(input.date, input.seed, input.bgmClient);
     } else if (input.mode === 'tag-blitz') {
       groups = await generateTagBlitzGroups(input.seed, input.bgmClient);
     } else {
-      groups = await generateCharacterGroups(input.seed, input.bgmClient);
+      groups = await generateCharacterGroups(input.date, input.seed, input.bgmClient);
     }
 
     const rng = createPrng(`shuffle:${input.seed}`);
@@ -239,22 +245,24 @@ async function assembleAnimeGroupsFromRules(
   // 并行拉取 4 个规则的候选池
   const pools = await Promise.all(
     selectedRules.map(async (rule, idx) => {
-      const offset = Math.floor(rng() * 3) * 4;
+      const win = pickAnimeRankWindow(idx, rng, rule);
       let list = await bgmClient.searchAnimeSubjects({
         tags: rule.tags,
         airDate: rule.airDate,
         rating: rule.rating,
-        rankMax: rule.rankMax ?? 1500,
-        limit: 35,
-        offset,
+        rankMin: win.rankMin,
+        rankMax: win.rankMax,
+        limit: 40,
+        offset: win.offset,
       });
-      if (list.length < 10 && offset > 0) {
+      if (list.length < 10 && (win.offset > 0 || win.rankMin > 1)) {
         list = await bgmClient.searchAnimeSubjects({
           tags: rule.tags,
           airDate: rule.airDate,
           rating: rule.rating,
-          rankMax: (rule.rankMax ?? 1500) + 500,
-          limit: 35,
+          rankMin: 1,
+          rankMax: Math.max(rule.rankMax ?? 10000, 10000),
+          limit: 40,
           offset: 0,
         });
       }
@@ -297,7 +305,7 @@ async function assembleAnimeGroupsFromRules(
       const traps: Array<{ s: BgmSubject; trapRule: AnimeRule }> = [];
 
       for (const s of seededShuffle(valid, sampleRng)) {
-        const hitOther = otherRules.filter(({ r }) => subjectMatchesRule(s, r));
+        const hitOther = otherRules.filter(({ r }) => subjectMatchesRule(s, r, DIFFICULTY_CONFIG.anime.crossGroupTagTopN));
         if (hitOther.length === 0) {
           pure.push(s);
         } else if (hitOther.length === 1) {
@@ -397,39 +405,22 @@ async function assembleAnimeGroupsFromRules(
 }
 
 /**
- * 主打模式：番剧暗线（制作公司 + 特色社区Tag + 年代/原作 + 名监督/评分殿堂）
+ * 主打模式：番剧暗线（规则抽取策略已抽离至 ./algorithms.ts，支持多版本切换）
  */
-async function generateAnimeGroups(seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const rng = createPrng(`anime-rules:${seed}:try${attempt}`);
-    const r0 = seededSample(STUDIO_RULES, 1, rng)[0];
-    const r1 = seededSample(THEME_TAG_RULES, 1, rng)[0];
-    const r2 = seededSample(ERA_AND_SOURCE_RULES, 1, rng)[0];
-    const r3 = seededSample(CREATOR_RULES, 1, rng)[0];
-
-    if (
-      (r0.id === 'studio-shaft' && r3.id === 'creator-shinbo') ||
-      (r0.id === 'studio-trigger' && r3.id === 'creator-imaishi')
-    ) {
-      continue;
-    }
+async function generateAnimeGroups(date: string, seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
+  const maxAttempts = getAnimeMaxAttempts(ACTIVE_ANIME_ALGORITHM);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const rules = selectAnimeRuleSet(date, seed, attempt, ACTIVE_ANIME_ALGORITHM);
+    if (!rules) continue;
 
     try {
-      return await assembleAnimeGroupsFromRules([r0, r1, r2, r3], `${seed}:try${attempt}`, bgmClient);
+      return await assembleAnimeGroupsFromRules(rules, `${ACTIVE_ANIME_ALGORITHM}:${seed}:try${attempt}`, bgmClient);
     } catch {
       continue;
     }
   }
-  throw new Error('Exhausted anime rule attempts');
+  throw new Error(`Exhausted anime rule attempts (${ACTIVE_ANIME_ALGORITHM})`);
 }
-
-const EXCLUSIVE_TAG_PAIRS: ReadonlyArray<[string, string]> = [
-  ['tag-music', 'tag-band'],
-  ['tag-game', 'tag-galgame'],
-  ['tag-mystery', 'tag-suspense'],
-  ['tag-scifi', 'tag-cyberpunk'],
-  ['tag-scifi', 'tag-mecha'],
-];
 
 /**
  * 休闲模式：标签乱斗（纯 Bangumi 特色 Tag，经互斥过滤 + 唯一解验题）
@@ -475,28 +466,37 @@ const SEIYUU_FLAVOR_HARD = [
 /**
  * 默认模式：角色与声优连线
  */
-async function generateCharacterGroups(seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
-  for (let attempt = 0; attempt < 4; attempt++) {
+async function generateCharacterGroups(date: string, seed: string, bgmClient: BgmClient): Promise<PuzzleGroup[]> {
+  const isDailyDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && seed === date;
+  for (let attempt = 0; attempt < 6; attempt++) {
     const rng = createPrng(`char-rules:${seed}:try${attempt}`);
-    const ensemble: EnsembleEntry = seededSample(ENSEMBLE_POOL, 1, rng)[0];
+    let ensemble: EnsembleEntry;
+    let easySeiyuu: SeiyuuEntry;
+    let medSeiyuu: SeiyuuEntry;
+    let hardSeiyuu: SeiyuuEntry;
 
-    const easySeiyuu = seededSample(
-      SEIYUU_POOL.filter((s) => s.tier === 'easy'),
-      1,
-      rng,
-    )[0];
-    const medSeiyuu = seededSample(
-      SEIYUU_POOL.filter((s) => s.tier === 'medium' && s.id !== easySeiyuu.id),
-      1,
-      rng,
-    )[0];
-    const hardSeiyuu = seededSample(
-      SEIYUU_POOL.filter(
-        (s) => s.tier === 'hard' && s.id !== easySeiyuu.id && s.id !== medSeiyuu.id,
-      ),
-      1,
-      rng,
-    )[0];
+    if (isDailyDate) {
+      ({ ensemble, easySeiyuu, medSeiyuu, hardSeiyuu } = selectCharacterCast(date, attempt));
+    } else {
+      ensemble = seededSample(ENSEMBLE_POOL, 1, rng)[0];
+      easySeiyuu = seededSample(
+        SEIYUU_POOL.filter((s) => s.tier === 'easy'),
+        1,
+        rng,
+      )[0];
+      medSeiyuu = seededSample(
+        SEIYUU_POOL.filter((s) => s.tier === 'medium' && s.id !== easySeiyuu.id),
+        1,
+        rng,
+      )[0];
+      hardSeiyuu = seededSample(
+        SEIYUU_POOL.filter(
+          (s) => s.tier === 'hard' && s.id !== easySeiyuu.id && s.id !== medSeiyuu.id,
+        ),
+        1,
+        rng,
+      )[0];
+    }
 
     try {
       const [ensembleChars, s1Chars, s2Chars, s3Chars] = await Promise.all([
@@ -508,12 +508,29 @@ async function generateCharacterGroups(seed: string, bgmClient: BgmClient): Prom
 
       const usedCharIds = new Set<number>();
       const blockedSubjectIds = new Set<number>([ensemble.id]);
+      const chosenSeiyuuIds = new Set<number>([easySeiyuu.id, medSeiyuu.id, hardSeiyuu.id]);
+      const seiyuuCharIdSets = [
+        new Set(s1Chars.map((c) => c.id)),
+        new Set(s2Chars.map((c) => c.id)),
+        new Set(s3Chars.map((c) => c.id)),
+      ];
+      const allSeiyuuCharIds = new Set<number>([
+        ...seiyuuCharIdSets[0],
+        ...seiyuuCharIdSets[1],
+        ...seiyuuCharIdSets[2],
+      ]);
 
-      const protags = ensembleChars.filter((c) => c.relation === '主角');
-      const ensemblePool = protags.length >= 4 ? protags : ensembleChars;
+      // 过滤掉由当盘三位声优配音的主角团成员，彻底杜绝“盘面上出现 5 个同一声优角色”的歧义
+      const isCleanEnsembleChar = (c: (typeof ensembleChars)[number]) =>
+        !allSeiyuuCharIds.has(c.id) &&
+        !(c.actors ?? []).some((a) => chosenSeiyuuIds.has(a.id));
+
+      const cleanEnsembleChars = ensembleChars.filter(isCleanEnsembleChar);
+      const protags = cleanEnsembleChars.filter((c) => c.relation === '主角');
+      const ensemblePool = protags.length >= 4 ? protags : cleanEnsembleChars;
       const pickedEnsemble = seededSample(ensemblePool, 4, rng);
       if (pickedEnsemble.length < 4) {
-        throw new Error(`Ensemble ${ensemble.id} has < 4 chars`);
+        throw new Error(`Ensemble ${ensemble.id} has < 4 non-conflicting chars`);
       }
       for (const c of pickedEnsemble) {
         usedCharIds.add(c.id);
@@ -522,6 +539,7 @@ async function generateCharacterGroups(seed: string, bgmClient: BgmClient): Prom
       const pickForSeiyuu = (
         seiyuu: SeiyuuEntry,
         rawList: BgmPersonCharacter[],
+        otherSeiyuuCharIds: Set<number>,
       ): Array<{
         id: number;
         rawName: string;
@@ -536,7 +554,7 @@ async function generateCharacterGroups(seed: string, bgmClient: BgmClient): Prom
 
         const byCharId = new Map<number, BgmPersonCharacter>();
         for (const item of rawList) {
-          if (usedCharIds.has(item.id) || blockedSubjectIds.has(item.subject_id)) continue;
+          if (usedCharIds.has(item.id) || blockedSubjectIds.has(item.subject_id) || otherSeiyuuCharIds.has(item.id)) continue;
           const prev = byCharId.get(item.id);
           const itemScore = (item.staff === '主角' ? 10 : 0) + (item.subject_name_cn ? 2 : 0);
           const prevScore = prev
@@ -551,9 +569,9 @@ async function generateCharacterGroups(seed: string, bgmClient: BgmClient): Prom
           .map((c) => ({
             char: c,
             score:
-              (c.staff === '主角' ? 50 : 0) +
-              Math.min(appearanceCount.get(c.id) ?? 1, 6) * 8 +
-              rng() * 14,
+              (c.staff === '主角' ? DIFFICULTY_CONFIG.character.protagWeight : 0) +
+              Math.min(appearanceCount.get(c.id) ?? 1, 6) * DIFFICULTY_CONFIG.character.appearanceWeight +
+              rng() * DIFFICULTY_CONFIG.character.randomJitter,
           }))
           .sort((a, b) => b.score - a.score);
 
@@ -599,9 +617,9 @@ async function generateCharacterGroups(seed: string, bgmClient: BgmClient): Prom
         originalSubText: ensemble.jpTitle,
         imageUrl: pickBestImageUrl(c.images, undefined, 'portrait'),
       }));
-      const g1Raw = pickForSeiyuu(easySeiyuu, s1Chars);
-      const g2Raw = pickForSeiyuu(medSeiyuu, s2Chars);
-      const g3Raw = pickForSeiyuu(hardSeiyuu, s3Chars);
+      const g1Raw = pickForSeiyuu(easySeiyuu, s1Chars, new Set([...seiyuuCharIdSets[1], ...seiyuuCharIdSets[2]]));
+      const g2Raw = pickForSeiyuu(medSeiyuu, s2Chars, new Set([...seiyuuCharIdSets[0], ...seiyuuCharIdSets[2]]));
+      const g3Raw = pickForSeiyuu(hardSeiyuu, s3Chars, new Set([...seiyuuCharIdSets[0], ...seiyuuCharIdSets[1]]));
 
       const allRaw = [...g0Raw, ...g1Raw, ...g2Raw, ...g3Raw];
       const details = await Promise.all(allRaw.map((c) => bgmClient.getCharacterDetail(c.id)));

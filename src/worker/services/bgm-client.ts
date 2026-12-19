@@ -28,6 +28,7 @@ export const BgmSubjectSchema = z.object({
   name: z.string(),
   name_cn: z.string().optional().default(''),
   date: z.string().nullable().optional(),
+  platform: z.string().optional(),
   images: BgmImagesSchema,
   image: z.string().optional(),
   rating: z
@@ -47,15 +48,15 @@ export const BgmSubjectSchema = z.object({
  * Bangumi 官方固定元标签（meta_tags） + 社区投票数前 5 名的高频标签（Top 5 tags）
  * 避免底部低票冷门标签造成误判或虚假重叠
  */
-export function getSubjectCoreTags(subject: BgmSubject): Set<string> {
+export function getSubjectCoreTags(subject: BgmSubject, topN = 5): Set<string> {
   const result = new Set<string>();
   for (const mt of subject.meta_tags ?? []) {
     if (mt.trim()) result.add(mt.trim().toLowerCase());
   }
-  const top5 = [...(subject.tags ?? [])]
+  const topTags = [...(subject.tags ?? [])]
     .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
-    .slice(0, 5);
-  for (const t of top5) {
+    .slice(0, topN);
+  for (const t of topTags) {
     if (t.name.trim()) result.add(t.name.trim().toLowerCase());
   }
   return result;
@@ -85,6 +86,15 @@ export const BgmSubjectCharacterSchema = z.object({
   name: z.string(),
   relation: z.string().optional().default(''),
   images: BgmImagesSchema,
+  actors: z
+    .array(
+      z.object({
+        id: z.number(),
+        name: z.string().optional(),
+      }),
+    )
+    .optional()
+    .default([]),
 });
 export type BgmSubjectCharacter = z.infer<typeof BgmSubjectCharacterSchema>;
 
@@ -153,7 +163,7 @@ export function normalizeFranchiseKey(title: string): string {
     .replace(/第[一二三四五六七八九十\d]+[季期部章话]/g, '')
     .replace(/(season|part|cour|vol|ova|oad|sp|themovie)\d*/gi, '')
     .replace(/(剧场版总集篇|剧场版|总集篇|特别篇|完结篇|续篇|外传|前篇|后篇|上篇|下篇|final|movie|ii|iii|iv|2nd|3rd|4th|\d+)+$/gi, '');
-  return cleaned.slice(0, 4) || title.toLowerCase().slice(0, 4);
+  return cleaned || title.toLowerCase();
 }
 
 export class BgmClient {
@@ -211,15 +221,20 @@ export class BgmClient {
     tags?: string[];
     airDate?: string[];
     rating?: string[];
+    rankMin?: number;
     rankMax?: number;
     limit?: number;
     offset?: number;
   }): Promise<BgmSubject[]> {
     const limit = params.limit ?? 30;
     const offset = params.offset ?? 0;
+    const rankFilter = [
+      params.rankMin && params.rankMin > 1 ? `>=${params.rankMin}` : '>0',
+      `<=${params.rankMax ?? 10000}`,
+    ];
     const filter: Record<string, unknown> = {
       type: [2],
-      rank: ['>0', `<=${params.rankMax ?? 1500}`],
+      rank: rankFilter,
       nsfw: false,
     };
     if (params.tags && params.tags.length > 0) {
@@ -244,7 +259,13 @@ export class BgmClient {
     if (!parsed.success) {
       return [];
     }
-    return parsed.data.data.filter((s) => !s.nsfw);
+    const EXCLUDED_META_TAGS = new Set(['MV', '短片', 'CM', 'PV']);
+    return parsed.data.data.filter((s) => {
+      if (s.nsfw) return false;
+      if (s.platform === '其他') return false;
+      if ((s.meta_tags ?? []).some((mt) => EXCLUDED_META_TAGS.has(mt))) return false;
+      return true;
+    });
   }
 
   /**

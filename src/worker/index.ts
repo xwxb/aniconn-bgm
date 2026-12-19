@@ -415,6 +415,11 @@ app.get('/api/feedback', async (c) => {
   return c.json({ ok: true, count: items.length, items }, 200, { 'Cache-Control': 'no-store' });
 });
 
+// 防止任何未匹配的 /api/* 路径落入静态资源回落返回 index.html
+app.all('/api/*', (c) => {
+  return c.json({ ok: false, error: '请求的接口不存在' }, 404, { 'Cache-Control': 'no-store' });
+});
+
 // 其余非 /api/* 请求交由 Cloudflare Workers Static Assets 托管（SPA）
 app.all('*', async (c) => {
   if (c.env.ASSETS) {

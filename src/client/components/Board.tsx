@@ -50,9 +50,7 @@ interface BoardProps {
   boardEffectTick: number;
   lostHeartIndex: number | null;
   showCharName: boolean;
-  showCharSource: boolean;
   onToggleCharName: () => void;
-  onToggleCharSource: () => void;
   onToggleSelect: (id: number) => void;
   onPreviewTile: (tile: TileItem) => void;
   onShuffle: () => void;
@@ -85,9 +83,7 @@ export function Board({
   boardEffectTick,
   lostHeartIndex,
   showCharName,
-  showCharSource,
   onToggleCharName,
-  onToggleCharSource,
   onToggleSelect,
   onPreviewTile,
   onShuffle,
@@ -106,7 +102,7 @@ export function Board({
       : puzzle.groups;
 
   const showName = puzzle.mode !== 'character' || showCharName;
-  const showSubText = puzzle.mode === 'character' && showCharSource;
+  const showSubText = false;
 
   // 当同时有多组卡片被高亮提示时，按组分配编号与颜色以防混淆
   const HINT_BADGE_COLORS = ['#FFD600', '#A3E635', '#38BDF8', '#D8B4FE'];
@@ -240,15 +236,6 @@ export function Board({
                   className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
                 />
                 <span>{ui.charNameLabel}</span>
-              </label>
-              <label className="inline-flex items-center gap-1 text-[11px] font-black text-zinc-600 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={showCharSource}
-                  onChange={onToggleCharSource}
-                  className="w-3.5 h-3.5 accent-[#FF5C8D] rounded cursor-pointer"
-                />
-                <span>{ui.charSourceLabel}</span>
               </label>
             </div>
           )}

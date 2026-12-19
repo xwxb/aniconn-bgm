@@ -132,13 +132,6 @@ export function App() {
       return true;
     }
   });
-  const [showCharSource, setShowCharSource] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('bgm_conn_char_source') === '1';
-    } catch {
-      return false;
-    }
-  });
   const [previewTile, setPreviewTile] = useState<TileItem | null>(null);
   const [openArchive, setOpenArchive] = useState<boolean>(false);
   const [openHelp, setOpenHelp] = useState<boolean>(() => !hasSeenTutorial());
@@ -152,7 +145,7 @@ export function App() {
     () => hasSeenTutorial() && !hasSeenLatestChangelog(),
   );
 
-  const game = useGameState(puzzle, showCharSource, lang);
+  const game = useGameState(puzzle, false, lang);
 
   useEffect(() => {
     if (mode === 'tag-blitz') {
@@ -173,14 +166,6 @@ export function App() {
       // ignore
     }
   }, [showCharName]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('bgm_conn_char_source', showCharSource ? '1' : '0');
-    } catch {
-      // ignore
-    }
-  }, [showCharSource]);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/meta`)
@@ -492,9 +477,7 @@ export function App() {
             boardEffectTick={game.boardEffectTick}
             lostHeartIndex={game.lostHeartIndex}
             showCharName={showCharName}
-            showCharSource={showCharSource}
             onToggleCharName={() => setShowCharName((s) => !s)}
-            onToggleCharSource={() => setShowCharSource((s) => !s)}
             onToggleSelect={game.toggleSelect}
             onPreviewTile={(t) => {
               setPreviewTile(t);
@@ -545,7 +528,6 @@ export function App() {
           tile={previewTile}
           mode={mode}
           showCharName={showCharName}
-          showCharSource={showCharSource}
           allowBgmLink={game.status !== 'playing'}
           onBgmClick={game.recordBgmClick}
           onClose={() => setPreviewTile(null)}
@@ -587,13 +569,11 @@ export function App() {
         <SettingsModal
           lang={lang}
           showCharName={showCharName}
-          showCharSource={showCharSource}
           status={game.status}
           stats={game.stats}
           revealUnlocked={game.revealUnlocked}
           onToggleLang={handleToggleLang}
           onToggleCharName={() => setShowCharName((s) => !s)}
-          onToggleCharSource={() => setShowCharSource((s) => !s)}
           onResetCurrent={game.resetCurrentPuzzle}
           onRevealAll={game.revealAll}
           onExportSave={game.exportSaveData}

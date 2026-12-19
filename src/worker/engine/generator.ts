@@ -136,7 +136,7 @@ export function validateAnimeBoard(
         valid: false,
         solutionCount: 0,
         extraMatchesPerGroup,
-        reason: `规则「${rules[r].category}」在外部额外命中 ${extra} 张（超过上限 1）`,
+        reason: `规则「${rules[r].category}」在外部额外命中 ${extra} 张（超过上限 ${DIFFICULTY_CONFIG.anime.maxExtraTrapPerGroup}）`,
       };
     }
   }
@@ -298,7 +298,8 @@ async function assembleAnimeGroupsFromRules(
   // 在已有候选池中进行最多 12 次零开销采样，直到通过严格的“唯一解 + 最多1陷阱”全局验题
   for (let sampleTry = 0; sampleTry < 12; sampleTry++) {
     const sampleRng = createPrng(`sample:${seed}:${sampleTry}`);
-    const allowTrap = sampleTry < 6; // 前 6 轮尝试带 1 个合法诱导陷阱，后 6 轮优先纯净盘面确保稳过验题
+    const maxTraps = DIFFICULTY_CONFIG.anime.maxExtraTrapPerGroup;
+    const allowTrap = maxTraps > 0 && sampleTry < 6;
     const order = [0, 1, 2, 3].sort((a, b) => pools[a].candidates.length - pools[b].candidates.length);
     const usedIds = new Set<number>();
     const usedFranchises = new Set<string>();
@@ -360,9 +361,11 @@ async function assembleAnimeGroupsFromRules(
         if (chosen.length >= 4) break;
         tryAdd(s);
       }
-      for (const t of traps) {
-        if (chosen.length >= 4) break;
-        tryAdd(t.s, t.trapRule);
+      if (maxTraps > 0) {
+        for (const t of traps) {
+          if (chosen.length >= 4) break;
+          tryAdd(t.s, t.trapRule);
+        }
       }
 
       if (chosen.length < 4) {

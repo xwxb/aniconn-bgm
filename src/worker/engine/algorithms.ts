@@ -47,8 +47,8 @@ export const DIFFICULTY_CONFIG = {
     purpleWildcardChance: 0.75,
     /** 跨组防歧义校验深度：正向归属看 Top 5，组外排斥放宽检查到 Top 10 */
     crossGroupTagTopN: 10,
-    /** 单条规则在组外最多允许的“合法诱导陷阱”张数 */
-    maxExtraTrapPerGroup: 1,
+    /** 单条规则在组外最多允许的跨组命中数（0 = 严格零诱导陷阱，任意牌只属于唯一一组） */
+    maxExtraTrapPerGroup: 0,
     /** 最大规则重试次数 */
     maxAttempts: 8,
   },

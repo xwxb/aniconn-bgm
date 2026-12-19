@@ -12,6 +12,7 @@ import {
   BgmClient,
   extractChineseCharName,
   getSubjectCoreTags,
+  extractFranchiseKeys,
   normalizeFranchiseKey,
   pickBestImageUrl,
   type BgmPersonCharacter,
@@ -135,7 +136,7 @@ export function validateAnimeBoard(
         valid: false,
         solutionCount: 0,
         extraMatchesPerGroup,
-        reason: `规则「${rules[r].category}」在外部额外命中 ${extra} 张（超过上限 1）`,
+        reason: `规则「${rules[r].category}」在外部额外命中 ${extra} 张（超过上限 ${DIFFICULTY_CONFIG.anime.maxExtraTrapPerGroup}）`,
       };
     }
   }
@@ -185,12 +186,30 @@ export function validateAnimeBoard(
 /**
  * 统一出题入口：根据模式路由至不同组局引擎，并执行严格的 Zod 契约校验
  */
-function hasFranchiseConflict(usedFranchises: Set<string>, fKey: string): boolean {
-  if (usedFranchises.has(fKey)) return true;
-  if (fKey.length < 2) return false;
-  for (const existing of usedFranchises) {
-    if (existing.length < 2) continue;
-    if (existing.startsWith(fKey) || fKey.startsWith(existing)) return true;
+function commonPrefixLen(a: string, b: string): number {
+  const len = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < len && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+  return i;
+}
+
+function isCjkPrefix(s: string): boolean {
+  return /[\u3040-\u30ff\u3400-\u9fff]/.test(s);
+}
+
+function hasFranchiseConflict(usedFranchises: Set<string>, candidateKeys: string | string[]): boolean {
+  const keys = Array.isArray(candidateKeys) ? candidateKeys : [candidateKeys];
+  for (const fKey of keys) {
+    if (usedFranchises.has(fKey)) return true;
+    if (fKey.length < 2) continue;
+    for (const existing of usedFranchises) {
+      if (existing.length < 2) continue;
+      if (existing.startsWith(fKey) || fKey.startsWith(existing)) return true;
+      // 公共前缀判定：中日文 >=5 字（如「金田一少年」/「金田一少年の事件簿」）、纯拉丁 >=8 字符视为同系列，避免误伤「魔法少女」4 字题材前缀
+      const lcp = commonPrefixLen(existing, fKey);
+      if (lcp >= 5 && isCjkPrefix(fKey.slice(0, lcp))) return true;
+      if (lcp >= 8) return true;
+    }
   }
   return false;
 }
@@ -279,7 +298,8 @@ async function assembleAnimeGroupsFromRules(
   // 在已有候选池中进行最多 12 次零开销采样，直到通过严格的“唯一解 + 最多1陷阱”全局验题
   for (let sampleTry = 0; sampleTry < 12; sampleTry++) {
     const sampleRng = createPrng(`sample:${seed}:${sampleTry}`);
-    const allowTrap = sampleTry < 6; // 前 6 轮尝试带 1 个合法诱导陷阱，后 6 轮优先纯净盘面确保稳过验题
+    const maxTraps = DIFFICULTY_CONFIG.anime.maxExtraTrapPerGroup;
+    const allowTrap = maxTraps > 0 && sampleTry < 6;
     const order = [0, 1, 2, 3].sort((a, b) => pools[a].candidates.length - pools[b].candidates.length);
     const usedIds = new Set<number>();
     const usedFranchises = new Set<string>();
@@ -296,8 +316,7 @@ async function assembleAnimeGroupsFromRules(
       const valid = candidates.filter((s) => {
         if (usedIds.has(s.id)) return false;
         if (!pickBestImageUrl(s.images, s.image, 'cover')) return false;
-        const displayName = (s.name_cn || s.name).trim();
-        if (hasFranchiseConflict(usedFranchises, normalizeFranchiseKey(displayName))) return false;
+        if (hasFranchiseConflict(usedFranchises, extractFranchiseKeys(s))) return false;
         return true;
       });
 
@@ -317,11 +336,13 @@ async function assembleAnimeGroupsFromRules(
       const chosen: BgmSubject[] = [];
       const localFranchises = new Set<string>();
       const tryAdd = (s: BgmSubject, trapRule?: AnimeRule) => {
-        const fKey = normalizeFranchiseKey((s.name_cn || s.name).trim());
-        if (usedIds.has(s.id) || hasFranchiseConflict(usedFranchises, fKey) || hasFranchiseConflict(localFranchises, fKey)) return false;
-        localFranchises.add(fKey);
+        const fKeys = extractFranchiseKeys(s);
+        if (usedIds.has(s.id) || hasFranchiseConflict(usedFranchises, fKeys) || hasFranchiseConflict(localFranchises, fKeys)) return false;
+        for (const k of fKeys) {
+          localFranchises.add(k);
+          usedFranchises.add(k);
+        }
         usedIds.add(s.id);
-        usedFranchises.add(fKey);
         chosen.push(s);
         if (trapRule) {
           trapHintMap.set(s.id, {
@@ -340,9 +361,11 @@ async function assembleAnimeGroupsFromRules(
         if (chosen.length >= 4) break;
         tryAdd(s);
       }
-      for (const t of traps) {
-        if (chosen.length >= 4) break;
-        tryAdd(t.s, t.trapRule);
+      if (maxTraps > 0) {
+        for (const t of traps) {
+          if (chosen.length >= 4) break;
+          tryAdd(t.s, t.trapRule);
+        }
       }
 
       if (chosen.length < 4) {

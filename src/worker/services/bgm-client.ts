@@ -153,17 +153,45 @@ export function extractChineseCharName(detail: BgmCharacterDetail): string {
 }
 
 /**
- * 提取番剧系列归一化 Key，避免《进击的巨人》第一季与第三季同时出现在同一局中
+ * 提取番剧系列归一化 Key，避免同一系列不同季/剧场版/特别篇同时出现在同一局中
  */
 export function normalizeFranchiseKey(title: string): string {
   const cleaned = title
     .toLowerCase()
     .replace(/[！!？?。.,，：:·\-—~～△☆★♪「」『』()（）\[\]【】\s]+/g, '')
-    .replace(/^(剧场版总集篇|剧场版|总集篇|电影版|电影|特别篇|新编|新剧场版|ova|oad|tv)+/gi, '')
-    .replace(/第[一二三四五六七八九十\d]+[季期部章话]/g, '')
-    .replace(/(season|part|cour|vol|ova|oad|sp|themovie)\d*/gi, '')
+    .replace(/^(剧场版总集篇|剧场版|总集篇|电影版|电影|特别篇|新编|新剧场版|劇場版|映画|ova|oad|tv)+/gi, '')
+    .replace(/第[一二三四五六七八九十\d]+[季期部章话部分]/g, '')
+    .replace(/\d{4}年(特别篇|剧场版|版)?/g, '')
+    .replace(/(新シリーズ|スペシャル|special|themovie|season|part|cour|vol|ova|oad|sp)\d*/gi, '')
     .replace(/(剧场版总集篇|剧场版|总集篇|特别篇|完结篇|续篇|外传|前篇|后篇|上篇|下篇|final|movie|ii|iii|iv|2nd|3rd|4th|\d+)+$/gi, '');
   return cleaned || title.toLowerCase();
+}
+
+/**
+ * 同时从中文名与原名提取多粒度系列特征 Key（完整归一化 + 主标题首段），
+ * 解决中译名微差（如「金田一少年事件簿」vs「金田一少年之事件簿」）与长副标题漏去重问题。
+ */
+export function extractFranchiseKeys(subject: { name?: string; name_cn?: string }): string[] {
+  const rawTitles = [subject.name_cn, subject.name]
+    .map((t) => (t ?? '').trim())
+    .filter((t) => t.length > 0);
+
+  const keys = new Set<string>();
+  for (const raw of rawTitles) {
+    const full = normalizeFranchiseKey(raw);
+    if (full.length >= 2) keys.add(full);
+
+    // 剥离前导「剧场版/电影版」后取第一个分隔符前的主标题段（如「名侦探柯南 贝克街的亡灵」->「名侦探柯南」）
+    const strippedLead = raw
+      .replace(/^(剧场版总集篇|剧场版|总集篇|电影版|电影|特别篇|新编|新剧场版|劇場版|映画|OVA|OAD|TV)[\s·:：\-—~～]*/i, '')
+      .trim();
+    const primarySeg = strippedLead.split(/[\s:：~～—\-(（\[【]/)[0]?.trim() ?? '';
+    if (primarySeg.length >= 2) {
+      const segKey = normalizeFranchiseKey(primarySeg);
+      if (segKey.length >= 2) keys.add(segKey);
+    }
+  }
+  return Array.from(keys);
 }
 
 export class BgmClient {

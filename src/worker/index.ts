@@ -80,7 +80,7 @@ function buildKvKey(date: string, mode: GameMode): string {
   return `puzzle:${date}:${mode}`;
 }
 
-const WORKER_VERSION = '0.3.1';
+const WORKER_VERSION = '0.3.2';
 
 function getCacheControlHeader(
   playType: PlayType,

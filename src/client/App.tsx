@@ -19,6 +19,7 @@ import {
   HelpModal,
   PreviewModal,
   ResultModal,
+  RulesFaqModal,
   SettingsModal,
   StatsModal,
 } from './components/Modals';
@@ -142,6 +143,7 @@ export function App() {
   const [openSettings, setOpenSettings] = useState<boolean>(false);
   const [openLeaderboard, setOpenLeaderboard] = useState<boolean>(false);
   const [openFeedback, setOpenFeedback] = useState<boolean>(false);
+  const [openRulesFaq, setOpenRulesFaq] = useState<boolean>(false);
   const [openChangelog, setOpenChangelog] = useState<boolean>(
     () => hasSeenTutorial() && !hasSeenLatestChangelog(),
   );
@@ -280,6 +282,7 @@ export function App() {
     openSettings ||
     openLeaderboard ||
     openFeedback ||
+    openRulesFaq ||
     openChangelog;
 
   useEffect(() => {
@@ -541,6 +544,14 @@ export function App() {
         · {ui.footerSuffix} ·{' '}
         <button
           type="button"
+          onClick={() => setOpenRulesFaq(true)}
+          className="underline decoration-2 decoration-[#38BDF8] hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {lang === 'en' ? 'Rules & FAQ' : '出题原则 & FAQ'}
+        </button>{' '}
+        ·{' '}
+        <button
+          type="button"
           onClick={() => setOpenChangelog(true)}
           className="underline decoration-2 decoration-[#FFD600] hover:text-zinc-900 dark:hover:text-zinc-100"
         >
@@ -665,6 +676,14 @@ export function App() {
           date={puzzle?.date ?? selectedDate}
           mode={mode}
           onClose={() => setOpenFeedback(false)}
+        />
+      )}
+
+      {openRulesFaq && (
+        <RulesFaqModal
+          lang={lang}
+          onOpenFeedback={() => setOpenFeedback(true)}
+          onClose={() => setOpenRulesFaq(false)}
         />
       )}
 

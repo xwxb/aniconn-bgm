@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.3.1';
+export const APP_VERSION = '0.3.2';
 const CHANGELOG_POPUP_VERSION = '0.3';
 
 const SEEN_VERSION_STORAGE_KEY = 'bgm_conn_seen_version';

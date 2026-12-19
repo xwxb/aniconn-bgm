@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Calendar,
+  Crown,
   HelpCircle,
   Infinity as InfinityIcon,
   RefreshCw,
@@ -32,6 +33,7 @@ interface HeaderProps {
   onChangeMode: (mode: GameMode) => void;
   onSelectDaily: () => void;
   onOpenArchive: () => void;
+  onOpenLeaderboard: () => void;
   onStartEndless: () => void;
   onOpenHelp: () => void;
   onOpenStats: () => void;
@@ -53,6 +55,7 @@ export function Header({
   onChangeMode,
   onSelectDaily,
   onOpenArchive,
+  onOpenLeaderboard,
   onStartEndless,
   onOpenHelp,
   onOpenStats,
@@ -232,6 +235,16 @@ export function Header({
             <span className={playType === 'archive' ? 'font-mono text-[11px]' : ''}>
               {playType === 'archive' ? shortSelected : ui.archiveBtn}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            title={lang === 'en' ? 'Streak Leaderboard' : '连胜排行榜'}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-black whitespace-nowrap stage-pill"
+          >
+            <Crown className="w-3.5 h-3.5 shrink-0 text-[#D97706]" />
+            <span>{lang === 'en' ? 'Ranks' : '榜单'}</span>
           </button>
 
           {endlessUnlocked && (

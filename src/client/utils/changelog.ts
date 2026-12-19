@@ -47,11 +47,16 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
           body: '把缺简体字的德拉黑体换成了简体完整的得意黑，同时重做了整体视觉与交互手感。',
           thanks: ['@修学好古（减肥版'],
         },
+        {
+          title: '连胜排行榜、难度投票与网页反馈',
+          body: '新增免登录连胜榜单（连续打卡 7 天解锁上榜防刷）、结算页自愿难度投票（点击后可看大家的手感分布）以及页脚/设置里的反馈渠道。',
+        },
       ],
       details: [
         '新增全局难度系数配置，后续可根据游玩反馈统一微调各模式手感。',
-        '番剧采用简单档（Rank 1–2000）与困难档（Rank 1–6000，含怀旧深水窗至 8000）两档抽样。',
+        '番剧采用简单档（Rank 1–2000）与困难档（Rank 1–6000，含怀旧深水窗至 8000）两档抽样；跨组防歧义放宽校验至 Top 10 标签，并过滤官方 MV/短片条目。',
         '角色与声优采用双射洗牌轮询 + 跨轮 7 天冷却。',
+        '难度投票完全自愿点击触发，无任何后台静默追踪。',
       ],
     },
     en: {
@@ -76,11 +81,16 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
           body: 'Replaced missing Simplified Chinese glyphs with Smiley Sans and refreshed the overall manga-zine visuals and game feel.',
           thanks: ['@修学好古（减肥版'],
         },
+        {
+          title: 'Leaderboard, Difficulty Vote & Feedback',
+          body: 'Added a no-login streak leaderboard (7-day streak anti-spam gate), optional post-game difficulty voting with live community breakdown, and an in-app feedback form.',
+        },
       ],
       details: [
         'Added centralized difficulty config for tuning future balance.',
-        'Anime sampling now uses two tiers: easy (Rank 1–2000) and hard (Rank 1–6000, up to 8000 for nostalgic cuts).',
+        'Anime sampling now uses two tiers: easy (Rank 1–2000) and hard (Rank 1–6000, up to 8000 for nostalgic cuts), with Top-10 cross-group checks and MV/shorts filtering.',
         'Ensembles and voice actors use bijective shuffled cycles with a 7-day boundary cooldown.',
+        'Difficulty voting is strictly opt-in on click with zero silent background tracking.',
       ],
     },
   },

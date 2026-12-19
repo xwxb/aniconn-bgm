@@ -4,11 +4,13 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  Crown,
   Download,
   ExternalLink,
   Eye,
   Globe,
   HelpCircle,
+  MessageSquarePlus,
   Sparkles,
   Infinity as InfinityIcon,
   RotateCcw,
@@ -37,6 +39,7 @@ import {
   getUI,
   type Lang,
 } from '../utils/i18n';
+import { DifficultyVoteCard } from './CommunityModals';
 import { SharePoster } from './SharePoster';
 
 function ModalShell({
@@ -357,6 +360,17 @@ export function ResultModal({
           guessTileIds={guessTileIds}
           shareText={shareText}
           onShare={onShare}
+        />
+      )}
+
+      {puzzle && (
+        <DifficultyVoteCard
+          lang={lang}
+          puzzle={puzzle}
+          status={status}
+          solvedCount={solvedLevels.length}
+          mistakesLeft={mistakesLeft}
+          guessesCount={guessHistory.length}
         />
       )}
 
@@ -683,6 +697,8 @@ export function SettingsModal({
   onExportSave,
   onImportSave,
   onOpenHelp,
+  onOpenLeaderboard,
+  onOpenFeedback,
   onOpenChangelog,
   onClose,
 }: {
@@ -700,6 +716,8 @@ export function SettingsModal({
   onExportSave: () => string;
   onImportSave: (raw: string) => { ok: boolean; message: string };
   onOpenHelp: () => void;
+  onOpenLeaderboard: () => void;
+  onOpenFeedback: () => void;
   onOpenChangelog: () => void;
   onClose: () => void;
 }) {
@@ -791,6 +809,30 @@ export function SettingsModal({
             <span className="inline-flex items-center gap-2">
               <HelpCircle className="w-4 h-4 text-[#FF5C8D]" />
               {ui.openTutorialBtn}
+            </span>
+            <ChevronRight className="w-4 h-4 text-zinc-400" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black hover:bg-zinc-50 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Crown className="w-4 h-4 text-[#FFD600]" />
+              {lang === 'en' ? 'Streak Leaderboard' : '连胜排行榜'}
+            </span>
+            <ChevronRight className="w-4 h-4 text-zinc-400" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenFeedback}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-800 border-2 border-zinc-950 dark:border-zinc-600 text-xs font-black hover:bg-zinc-50 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <MessageSquarePlus className="w-4 h-4 text-[#A3E635]" />
+              {lang === 'en' ? 'Send Feedback' : '反馈与建议'}
             </span>
             <ChevronRight className="w-4 h-4 text-zinc-400" />
           </button>

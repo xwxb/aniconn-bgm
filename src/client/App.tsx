@@ -8,6 +8,7 @@ import {
 } from '../shared/schema';
 import { Board } from './components/Board';
 import { ConfettiBurst } from './components/ConfettiBurst';
+import { FeedbackModal, LeaderboardModal } from './components/CommunityModals';
 import { Header } from './components/Header';
 import {
   AchievementsModal,
@@ -118,6 +119,8 @@ export function App() {
   const [openStats, setOpenStats] = useState<boolean>(false);
   const [openAchievements, setOpenAchievements] = useState<boolean>(false);
   const [openSettings, setOpenSettings] = useState<boolean>(false);
+  const [openLeaderboard, setOpenLeaderboard] = useState<boolean>(false);
+  const [openFeedback, setOpenFeedback] = useState<boolean>(false);
   const [openChangelog, setOpenChangelog] = useState<boolean>(
     () => hasSeenTutorial() && !hasSeenLatestChangelog(),
   );
@@ -215,6 +218,8 @@ export function App() {
     openStats ||
     openAchievements ||
     openSettings ||
+    openLeaderboard ||
+    openFeedback ||
     openChangelog;
 
   useEffect(() => {
@@ -291,6 +296,7 @@ export function App() {
         onChangeMode={handleChangeMode}
         onSelectDaily={handleSelectDaily}
         onOpenArchive={() => setOpenArchive(true)}
+        onOpenLeaderboard={() => setOpenLeaderboard(true)}
         onStartEndless={handleStartEndless}
         onOpenHelp={() => setOpenHelp(true)}
         onOpenStats={() => setOpenStats(true)}
@@ -416,6 +422,14 @@ export function App() {
           className="underline decoration-2 decoration-[#FFD600] hover:text-zinc-900 dark:hover:text-zinc-100"
         >
           {lang === 'en' ? `v${APP_VERSION} Changelog` : `v${APP_VERSION} 更新日志`}
+        </button>{' '}
+        ·{' '}
+        <button
+          type="button"
+          onClick={() => setOpenFeedback(true)}
+          className="underline decoration-2 decoration-[#A3E635] hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {lang === 'en' ? 'Feedback' : '反馈建议'}
         </button>
       </footer>
 
@@ -482,6 +496,14 @@ export function App() {
             setOpenSettings(false);
             setOpenHelp(true);
           }}
+          onOpenLeaderboard={() => {
+            setOpenSettings(false);
+            setOpenLeaderboard(true);
+          }}
+          onOpenFeedback={() => {
+            setOpenSettings(false);
+            setOpenFeedback(true);
+          }}
           onOpenChangelog={() => {
             setOpenSettings(false);
             setOpenChangelog(true);
@@ -506,6 +528,23 @@ export function App() {
           lang={lang}
           stats={game.stats}
           onClose={() => setOpenAchievements(false)}
+        />
+      )}
+
+      {openLeaderboard && (
+        <LeaderboardModal
+          lang={lang}
+          stats={game.stats}
+          onClose={() => setOpenLeaderboard(false)}
+        />
+      )}
+
+      {openFeedback && (
+        <FeedbackModal
+          lang={lang}
+          date={puzzle?.date ?? selectedDate}
+          mode={mode}
+          onClose={() => setOpenFeedback(false)}
         />
       )}
 

@@ -18,6 +18,18 @@ import {
   shiftDateString,
 } from './engine/prng';
 import { BgmClient } from './services/bgm-client';
+import {
+  FeedbackSubmitSchema,
+  LeaderboardSubmitSchema,
+  TelemetryVoteRequestSchema,
+  getLeaderboard,
+  getTelemetryOverview,
+  getTelemetrySummary,
+  readFeedbackInbox,
+  recordTelemetryVote,
+  submitFeedback,
+  submitLeaderboardEntry,
+} from './services/community';
 
 export interface WorkerBindings {
   ASSETS: Fetcher;
@@ -25,6 +37,7 @@ export interface WorkerBindings {
   BGM_USER_AGENT?: string;
   BGM_ACCESS_TOKEN?: string;
   CUSTOM_OVERRIDE_URL?: string;
+  ADMIN_TOKEN?: string;
 }
 
 const PREWARM_MODES: readonly GameMode[] = ['character', 'anime', 'tag-blitz'];
@@ -42,6 +55,14 @@ const PuzzleQuerySchema = z.object({
   seed: z.string().max(64).optional(),
 });
 
+const TelemetrySummaryQuerySchema = z.object({
+  mode: GameModeSchema.default('character'),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+});
+
 const app = new Hono<{ Bindings: WorkerBindings }>();
 
 // 开放 /api/* 跨域访问，方便前后端解耦部署及社区第三方前端直接调用
@@ -49,7 +70,8 @@ app.use(
   '/api/*',
   cors({
     origin: '*',
-    allowMethods: ['GET', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization'],
     exposeHeaders: ['X-BGM-Puzzle-Source'],
   }),
 );
@@ -280,6 +302,117 @@ app.get('/api/puzzle', async (c) => {
   }
 
   return response;
+});
+
+/**
+ * 可选难度遥测：玩家结算后主动点击「偏简单 / 刚刚好 / 偏难」时才上报，完全自愿无静默追踪
+ */
+app.post('/api/telemetry/vote', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: '请求体必须为合法 JSON' }, 400);
+  }
+  const parsed = TelemetryVoteRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: '投票参数不合法', details: parsed.error.flatten() }, 400);
+  }
+  const result = await recordTelemetryVote(c.env.PUZZLE_KV, parsed.data);
+  return c.json(result, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/telemetry/summary', async (c) => {
+  const parsed = TelemetrySummaryQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    return c.json({ error: '查询参数不合法', details: parsed.error.flatten() }, 400);
+  }
+  const targetDate = parsed.data.date || getChinaDateString();
+  const summary = await getTelemetrySummary(c.env.PUZZLE_KV, parsed.data.mode, targetDate);
+  return c.json(
+    { ok: true, hasKv: Boolean(c.env.PUZZLE_KV), summary },
+    200,
+    { 'Cache-Control': 'public, max-age=30' },
+  );
+});
+
+app.get('/api/telemetry/overview', async (c) => {
+  const rawDays = Number(c.req.query('days') ?? 14);
+  const days = Number.isFinite(rawDays) ? Math.min(Math.max(Math.trunc(rawDays), 1), 30) : 14;
+  const overview = await getTelemetryOverview(c.env.PUZZLE_KV, getChinaDateString(), days);
+  return c.json({ ok: true, ...overview }, 200, { 'Cache-Control': 'public, max-age=60' });
+});
+
+/**
+ * 轻量免登录排行榜：7 天连胜门槛 + 昵称防广告校验
+ */
+app.get('/api/leaderboard', async (c) => {
+  const clientId = c.req.query('clientId') || undefined;
+  const result = await getLeaderboard(c.env.PUZZLE_KV, clientId);
+  return c.json(result, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.post('/api/leaderboard/submit', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: '请求体必须为合法 JSON' }, 400);
+  }
+  const parsed = LeaderboardSubmitSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: '提交参数不合法', details: parsed.error.flatten() }, 400);
+  }
+  const result = await submitLeaderboardEntry(c.env.PUZZLE_KV, parsed.data);
+  if (!result.ok) {
+    return c.json({ ok: false, error: result.error }, result.status, {
+      'Cache-Control': 'no-store',
+    });
+  }
+  return c.json(result, 200, { 'Cache-Control': 'no-store' });
+});
+
+/**
+ * 网页版反馈渠道：写入 KV 收集箱（60 秒频控），读取需配置 ADMIN_TOKEN 鉴权
+ */
+app.post('/api/feedback', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: '请求体必须为合法 JSON' }, 400);
+  }
+  const parsed = FeedbackSubmitSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: '反馈内容长度需在 4 ~ 500 字之间', details: parsed.error.flatten() }, 400);
+  }
+  const result = await submitFeedback(c.env.PUZZLE_KV, parsed.data);
+  if (!result.ok) {
+    return c.json({ ok: false, error: result.error }, result.status, {
+      'Cache-Control': 'no-store',
+    });
+  }
+  return c.json(result, 200, { 'Cache-Control': 'no-store' });
+});
+
+app.get('/api/feedback', async (c) => {
+  const expected = c.env.ADMIN_TOKEN?.trim();
+  if (!expected) {
+    return c.json(
+      { ok: false, error: '未配置 ADMIN_TOKEN，暂未开放反馈收件箱读取接口' },
+      403,
+      { 'Cache-Control': 'no-store' },
+    );
+  }
+  const authHeader = c.req.header('Authorization') ?? '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const queryToken = c.req.query('token')?.trim() ?? '';
+  const provided = bearerToken || queryToken;
+  if (!provided || provided !== expected) {
+    return c.json({ ok: false, error: '无权访问' }, 403, { 'Cache-Control': 'no-store' });
+  }
+  const items = await readFeedbackInbox(c.env.PUZZLE_KV);
+  return c.json({ ok: true, count: items.length, items }, 200, { 'Cache-Control': 'no-store' });
 });
 
 // 其余非 /api/* 请求交由 Cloudflare Workers Static Assets 托管（SPA）

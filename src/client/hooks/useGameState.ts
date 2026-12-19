@@ -564,6 +564,21 @@ export function useGameState(
     setSelectedIds([]);
   }, [selectedIds.length]);
 
+  const selectTiles = useCallback(
+    (tileIds: number[]) => {
+      if (status !== 'playing') return;
+      const activeSet = new Set(tiles.map((t) => t.id));
+      const valid = Array.from(new Set(tileIds.filter((id) => activeSet.has(id)))).slice(0, 4);
+      if (valid.length === 0) return;
+      gameSfx.select(valid.length);
+      setSelectedIds(valid);
+      if (valid.length === 4) {
+        setMaxBumpTick((t) => t + 1);
+      }
+    },
+    [status, tiles],
+  );
+
   const shuffleTiles = useCallback(() => {
     roundShufflesRef.current += 1;
     gameSfx.shuffle();
@@ -987,6 +1002,7 @@ export function useGameState(
     revealUnlocked,
     shareText,
     toggleSelect,
+    selectTiles,
     deselectAll,
     shuffleTiles,
     useHint,

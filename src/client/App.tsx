@@ -11,6 +11,7 @@ import { ConfettiBurst } from './components/ConfettiBurst';
 import { FeedbackModal, LeaderboardModal } from './components/CommunityModals';
 import { Header } from './components/Header';
 import { MockToolbar } from './components/MockToolbar';
+import { RoundLogPanel } from './components/RoundLogPanel';
 import {
   AchievementsModal,
   ArchiveModal,
@@ -457,41 +458,72 @@ export function App() {
                 </div>
               </div>
             )}
-            <Board
-            lang={lang}
-            puzzle={puzzle}
-            tiles={game.tiles}
-            selectedIds={game.selectedIds}
-            hintedIds={game.hintedIds}
-            solvedLevels={game.solvedLevels}
-            mistakesLeft={game.mistakesLeft}
-            hintsLeft={game.hintsLeft}
-            status={game.status}
-            shakingIds={game.shakingIds}
-            jumpingIds={game.jumpingIds}
-            rejectedId={game.rejectedId}
-            rejectTick={game.rejectTick}
-            maxBumpTick={game.maxBumpTick}
-            shuffling={game.shuffling}
-            dealing={game.dealing}
-            hitFlashIds={game.hitFlashIds}
-            boardEffect={game.boardEffect}
-            boardEffectTick={game.boardEffectTick}
-            lostHeartIndex={game.lostHeartIndex}
-            showCharName={showCharName}
-            onToggleCharName={() => setShowCharName((s) => !s)}
-            onToggleSelect={game.toggleSelect}
-            onPreviewTile={(t) => {
-              setPreviewTile(t);
-              game.recordZoom();
-            }}
-            onShuffle={game.shuffleTiles}
-            onDeselectAll={game.deselectAll}
-            onUseHint={game.useHint}
-            onSubmit={game.submitGuess}
-            onOpenResult={() => setOpenResult(true)}
-            onBgmClick={game.recordBgmClick}
-          />
+            <div className="w-full max-w-[1320px] mx-auto xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,42rem)_minmax(0,1fr)] xl:items-start xl:gap-5 xl:px-4">
+              <div className="hidden xl:block" aria-hidden="true" />
+              <div className="min-w-0">
+                <Board
+                  lang={lang}
+                  puzzle={puzzle}
+                  tiles={game.tiles}
+                  selectedIds={game.selectedIds}
+                  hintedIds={game.hintedIds}
+                  solvedLevels={game.solvedLevels}
+                  mistakesLeft={game.mistakesLeft}
+                  hintsLeft={game.hintsLeft}
+                  status={game.status}
+                  shakingIds={game.shakingIds}
+                  jumpingIds={game.jumpingIds}
+                  rejectedId={game.rejectedId}
+                  rejectTick={game.rejectTick}
+                  maxBumpTick={game.maxBumpTick}
+                  shuffling={game.shuffling}
+                  dealing={game.dealing}
+                  hitFlashIds={game.hitFlashIds}
+                  boardEffect={game.boardEffect}
+                  boardEffectTick={game.boardEffectTick}
+                  lostHeartIndex={game.lostHeartIndex}
+                  showCharName={showCharName}
+                  onToggleCharName={() => setShowCharName((s) => !s)}
+                  onToggleSelect={game.toggleSelect}
+                  onPreviewTile={(t) => {
+                    setPreviewTile(t);
+                    game.recordZoom();
+                  }}
+                  onShuffle={game.shuffleTiles}
+                  onDeselectAll={game.deselectAll}
+                  onUseHint={game.useHint}
+                  onSubmit={game.submitGuess}
+                  onOpenResult={() => setOpenResult(true)}
+                  onBgmClick={game.recordBgmClick}
+                />
+              </div>
+              <div className="hidden xl:block sticky top-4 max-w-[280px] w-full justify-self-start pt-6">
+                <RoundLogPanel
+                  lang={lang}
+                  puzzle={puzzle}
+                  guessHistory={game.guessHistory}
+                  guessTileIds={game.guessTileIds}
+                  solvedLevels={game.solvedLevels}
+                  status={game.status}
+                  showCharName={showCharName}
+                  variant="sidebar"
+                  onSelectTiles={game.selectTiles}
+                />
+              </div>
+            </div>
+            <div className="xl:hidden">
+              <RoundLogPanel
+                lang={lang}
+                puzzle={puzzle}
+                guessHistory={game.guessHistory}
+                guessTileIds={game.guessTileIds}
+                solvedLevels={game.solvedLevels}
+                status={game.status}
+                showCharName={showCharName}
+                variant="inline"
+                onSelectTiles={game.selectTiles}
+              />
+            </div>
           </>
         )}
       </main>
